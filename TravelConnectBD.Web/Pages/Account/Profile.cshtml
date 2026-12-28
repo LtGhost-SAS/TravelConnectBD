@@ -1,0 +1,136 @@
+@page "{id:int?}"
+@model TravelConnectBD.Web.Pages.Account.ProfileModel
+@{
+    ViewData["Title"] = Model.Profile?.FullName ?? "Profile";
+}
+
+@if (Model.Profile is not null)
+{
+    <div class="tc-card overflow-hidden mb-4">
+        @if (!string.IsNullOrEmpty(Model.Profile.CoverPicture))
+        {
+            <img class="cover-photo rounded-0" src="@MediaUrl.Combine(Model.ApiBaseUrl, Model.Profile.CoverPicture)" style="height: 220px;" alt="Cover" />
+        }
+        else
+        {
+            <div class="cover-strip" style="--h: @MediaUrl.Hue(Model.Profile.FullName); height: 180px;"></div>
+        }
+        <div class="p-4">
+            <div class="d-flex flex-wrap align-items-end gap-3" style="margin-top: -70px;">
+                @if (!string.IsNullOrEmpty(Model.Profile.ProfilePicture))
+                {
+                    <img src="@MediaUrl.Combine(Model.ApiBaseUrl, Model.Profile.ProfilePicture)" class="avatar avatar-lg border border-4 border-white shadow" alt="" />
+                }
+                else
+                {
+                    <div class="avatar avatar-lg d-flex align-items-center justify-content-center bg-white shadow"><i class="bi bi-person fs-2"></i></div>
+                }
+                <div class="pt-5">
+                    <h2 class="mb-1">@Model.Profile.FullName</h2>
+                    <span class="chip">@Model.Profile.Role</span>
+                    @if (Model.Profile.TourGuideProfile is not null)
+                    {
+                        <span class="chip chip-gold ms-1">@Model.Profile.TourGuideProfile.VerificationStatus</span>
+                    }
+                    <div class="text-muted mt-1">@Model.Profile.Email @(string.IsNullOrEmpty(Model.Profile.CurrentLocation) ? "" : "· " + Model.Profile.CurrentLocation)</div>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Profile.Bio))
+            {
+                <p class="mt-4 mb-0">@Model.Profile.Bio</p>
+            }
+            @if (Model.Profile.TourGuideProfile is not null)
+            {
+                <div class="mt-3 p-3 rounded-4" style="background:#f7f3ea;">
+                    <strong>@Model.Profile.TourGuideProfile.Experience years</strong> guiding
+                    @if (!string.IsNullOrEmpty(Model.Profile.TourGuideProfile.Specialization))
+                    {
+                        <span> · @Model.Profile.TourGuideProfile.Specialization</span>
+                    }
+                    <p class="mb-0 text-muted mt-1">@Model.Profile.TourGuideProfile.ProfessionalDescription</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Model.IsOwnProfile)
+    {
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <div class="tc-card p-4">
+                    <h4>Edit profile</h4>
+                    <form method="post" asp-page-handler="Update">
+                        <div class="mb-2">
+                            <label asp-for="UpdateInput.FullName" class="form-label">Full name</label>
+                            <input asp-for="UpdateInput.FullName" class="form-control" required />
+                        </div>
+                        <div class="mb-2">
+                            <label asp-for="UpdateInput.PhoneNumber" class="form-label">Phone</label>
+                            <input asp-for="UpdateInput.PhoneNumber" class="form-control" />
+                        </div>
+                        <div class="mb-2">
+                            <label asp-for="UpdateInput.CurrentLocation" class="form-label">Current location</label>
+                            <input asp-for="UpdateInput.CurrentLocation" class="form-control" />
+                        </div>
+                        <div class="mb-2">
+                            <label asp-for="UpdateInput.Bio" class="form-label">Bio</label>
+                            <textarea asp-for="UpdateInput.Bio" class="form-control" rows="2"></textarea>
+                        </div>
+                        @if (Model.Profile.Role == UserRole.TourGuide)
+                        {
+                            <div class="mb-2">
+                                <label asp-for="UpdateInput.Experience" class="form-label">Experience (years)</label>
+                                <input asp-for="UpdateInput.Experience" class="form-control" type="number" min="0" />
+                            </div>
+                            <div class="mb-2">
+                                <label asp-for="UpdateInput.Specialization" class="form-label">Specialization</label>
+                                <input asp-for="UpdateInput.Specialization" class="form-control" />
+                            </div>
+                            <div class="mb-2">
+                                <label asp-for="UpdateInput.ProfessionalDescription" class="form-label">Professional description</label>
+                                <textarea asp-for="UpdateInput.ProfessionalDescription" class="form-control" rows="2"></textarea>
+                            </div>
+                        }
+                        <button type="submit" class="btn btn-success mt-2">Save changes</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="tc-card p-4 mb-3">
+                    <h5>Photos</h5>
+                    <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data" class="mb-3">
+                        <input type="hidden" name="kind" value="profile" />
+                        <label class="form-label">Profile picture</label>
+                        <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
+                        <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
+                    </form>
+                    <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data">
+                        <input type="hidden" name="kind" value="cover" />
+                        <label class="form-label">Cover picture</label>
+                        <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
+                        <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
+                    </form>
+                </div>
+                <div class="tc-card p-4 border-danger">
+                    <h6 class="text-danger">Danger zone</h6>
+                    <form method="post" asp-page-handler="DeleteAccount" onsubmit="return confirm('Delete your account permanently?');">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete my account</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+
+    <h4 class="mb-3">Posts</h4>
+    @if (Model.Posts.Count == 0)
+    {
+        <div class="tc-card empty-state py-4"><p class="mb-0">No posts from this traveler yet.</p></div>
+    }
+    @foreach (var post in Model.Posts)
+    {
+        <div class="tc-card p-4 mb-3">
+            <div class="text-muted small mb-2">@post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</div>
+            <p class="mb-0">@post.Caption</p>
+        </div>
+    }
+}

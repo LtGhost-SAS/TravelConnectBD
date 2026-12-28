@@ -1,0 +1,120 @@
+@page "{id:int}"
+@model TravelConnectBD.Web.Pages.Groups.DetailsModel
+@{
+    ViewData["Title"] = Model.Group?.GroupName ?? "Group";
+    var g = Model.Group!;
+}
+
+<div class="tc-card p-4 p-md-5 mb-4">
+    <div class="d-flex flex-wrap justify-content-between gap-3">
+        <div>
+            <div class="eyebrow">@g.PrivacyType group</div>
+            <h1>@g.GroupName</h1>
+            <p class="text-muted">Created by @g.CreatorName · @(g.DestinationName ?? "Flexible destination")
+                @if (g.TravelDate.HasValue)
+                {
+                    <span>· @g.TravelDate.Value.ToString("MMMM dd, yyyy")</span>
+                }
+            </p>
+            <p class="fs-5">@g.Description</p>
+            <span class="chip">@g.CurrentMembersCount / @g.MaximumMembers members</span>
+        </div>
+        <div class="d-flex flex-column gap-2">
+            @if (Model.IsOwner || User.IsInRole("Admin"))
+            {
+                <form method="post" asp-page-handler="Delete" asp-route-id="@g.GroupId" onsubmit="return confirm('Delete this group?');">
+                    <button class="btn btn-outline-danger">Delete group</button>
+                </form>
+            }
+            else if (g.CurrentUserStatus == GroupMemberStatus.Approved)
+            {
+                <form method="post" asp-page-handler="Leave" asp-route-id="@g.GroupId">
+                    <button class="btn btn-outline-secondary">Leave group</button>
+                </form>
+            }
+            else if (g.CurrentUserStatus == GroupMemberStatus.Pending)
+            {
+                <span class="chip chip-gold">Request pending</span>
+            }
+            else if (User.Identity?.IsAuthenticated == true)
+            {
+                <form method="post" asp-page-handler="Join" asp-route-id="@g.GroupId">
+                    <button class="btn btn-success">Request to join</button>
+                </form>
+            }
+            else
+            {
+                <a class="btn btn-success" asp-page="/Account/Login">Login to join</a>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="tc-card p-4">
+            <h4>Members</h4>
+            @foreach (var m in g.Members)
+            {
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <a asp-page="/Account/Profile" asp-route-id="@m.UserId">@m.FullName</a>
+                        <span class="chip ms-1">@m.Status</span>
+                    </div>
+                    @if (Model.IsOwner)
+                    {
+                        if (m.Status == GroupMemberStatus.Pending)
+                        {
+                            <div class="d-flex gap-1">
+                                <form method="post" asp-page-handler="HandleRequest" asp-route-id="@g.GroupId" asp-route-memberUserId="@m.UserId" asp-route-approve="true">
+                                    <button class="btn btn-success btn-sm">Approve</button>
+                                </form>
+                                <form method="post" asp-page-handler="HandleRequest" asp-route-id="@g.GroupId" asp-route-memberUserId="@m.UserId" asp-route-approve="false">
+                                    <button class="btn btn-outline-danger btn-sm">Reject</button>
+                                </form>
+                            </div>
+                        }
+                        else if (m.UserId != g.CreatorId)
+                        {
+                            <form method="post" asp-page-handler="RemoveMember" asp-route-id="@g.GroupId" asp-route-memberUserId="@m.UserId">
+                                <button class="btn btn-outline-secondary btn-sm">Remove</button>
+                            </form>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    @if (Model.IsOwner)
+    {
+        <div class="col-lg-5">
+            <div class="tc-card p-4">
+                <h4>Edit group</h4>
+                <form method="post" asp-page-handler="Update" asp-route-id="@g.GroupId">
+                    <div class="mb-2"><label class="form-label">Name</label><input asp-for="EditInput.GroupName" class="form-control" /></div>
+                    <div class="mb-2"><label class="form-label">Description</label><textarea asp-for="EditInput.Description" class="form-control" rows="3"></textarea></div>
+                    <div class="mb-2">
+                        <label class="form-label">Destination</label>
+                        <select asp-for="EditInput.DestinationId" class="form-select">
+                            <option value="">None</option>
+                            @foreach (var d in Model.Destinations)
+                            {
+                                <option value="@d.DestinationId">@d.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2"><label class="form-label">Travel date</label><input asp-for="EditInput.TravelDate" type="date" class="form-control" /></div>
+                    <div class="mb-2"><label class="form-label">Max members</label><input asp-for="EditInput.MaximumMembers" type="number" class="form-control" /></div>
+                    <div class="mb-3">
+                        <label class="form-label">Privacy</label>
+                        <select asp-for="EditInput.PrivacyType" class="form-select">
+                            <option value="@GroupPrivacyType.Public">Public</option>
+                            <option value="@GroupPrivacyType.Private">Private</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-success">Save</button>
+                </form>
+            </div>
+        </div>
+    }
+</div>

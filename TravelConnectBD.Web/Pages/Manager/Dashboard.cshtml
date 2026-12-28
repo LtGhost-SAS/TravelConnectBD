@@ -1,0 +1,73 @@
+@page
+@model TravelConnectBD.Web.Pages.Manager.DashboardModel
+@{
+    ViewData["Title"] = "Manager Dashboard";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">Operations</div>
+        <h2 class="mb-0">User management</h2>
+    </div>
+</div>
+
+<div class="tc-card p-4 mb-4">
+    <h4>Create tourist or guide</h4>
+    <form method="post" asp-page-handler="CreateUser" class="row g-2">
+        <div class="col-md-3"><input asp-for="NewUser.FullName" class="form-control" placeholder="Full name" required /></div>
+        <div class="col-md-3"><input asp-for="NewUser.Email" type="email" class="form-control" placeholder="Email" required /></div>
+        <div class="col-md-2"><input asp-for="NewUser.Password" type="password" class="form-control" placeholder="Password" required /></div>
+        <div class="col-md-2">
+            <select asp-for="NewUser.Role" class="form-select">
+                <option value="@UserRole.Tourist">Tourist</option>
+                <option value="@UserRole.TourGuide">Tour guide</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="btn btn-success w-100">Create</button></div>
+    </form>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-5"><input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Search name or email" /></div>
+    <div class="col-md-4">
+        <select name="role" class="form-select">
+            <option value="">All roles</option>
+            <option value="@UserRole.Tourist" selected="@(Model.FilterRole == UserRole.Tourist)">Tourist</option>
+            <option value="@UserRole.TourGuide" selected="@(Model.FilterRole == UserRole.TourGuide)">Tour guide</option>
+        </select>
+    </div>
+    <div class="col-md-3"><button class="btn btn-outline-success w-100">Filter</button></div>
+</form>
+
+<div class="tc-card p-0 overflow-hidden">
+    <table class="table mb-0 align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var u in Model.Users)
+        {
+            <tr>
+                <td><a asp-page="/Account/Profile" asp-route-id="@u.UserId">@u.FullName</a></td>
+                <td>@u.Email</td>
+                <td><span class="chip">@u.Role</span></td>
+                <td><span class="chip @(u.IsActive ? "" : "chip-clay")">@(u.IsActive ? "Active" : "Inactive")</span></td>
+                <td class="text-end">
+                    <form method="post" asp-page-handler="ToggleStatus" asp-route-userId="@u.UserId" asp-route-isActive="@(!u.IsActive)" class="d-inline">
+                        <button class="btn btn-sm btn-outline-warning">@(u.IsActive ? "Deactivate" : "Activate")</button>
+                    </form>
+                    <form method="post" asp-page-handler="DeleteUser" asp-route-userId="@u.UserId" class="d-inline" onsubmit="return confirm('Delete this user?');">
+                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

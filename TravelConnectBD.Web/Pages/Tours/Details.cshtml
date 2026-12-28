@@ -1,0 +1,68 @@
+@page "{id:int}"
+@model TravelConnectBD.Web.Pages.Tours.DetailsModel
+@{
+    ViewData["Title"] = Model.Tour?.Title ?? "Tour";
+    var t = Model.Tour!;
+}
+
+<div class="tc-card overflow-hidden mb-4">
+    @if (!string.IsNullOrEmpty(t.CoverImage))
+    {
+        <img class="cover-photo rounded-0" src="@MediaUrl.Combine(Model.ApiBaseUrl, t.CoverImage)" style="height: 240px;" alt="" />
+    }
+    else
+    {
+        <div class="cover-strip" style="--h: @MediaUrl.Hue(t.Title); height: 180px;"></div>
+    }
+    <div class="p-4 p-md-5">
+        <div class="d-flex flex-wrap justify-content-between gap-3">
+            <div>
+                <div class="eyebrow">@t.DestinationName</div>
+                <h1>@t.Title</h1>
+                <p class="text-muted">Guide: <a asp-page="/Account/Profile" asp-route-id="@t.TourGuideUserId">@t.TourGuideName</a>
+                    <span class="chip chip-gold ms-1">@t.TourGuideVerification</span>
+                </p>
+            </div>
+            <div class="text-lg-end">
+                <div class="display-6 fw-semibold text-success">৳@t.CostPerPerson.ToString("N0")</div>
+                <div class="text-muted">per person · @t.Duration</div>
+            </div>
+        </div>
+        <p class="fs-5 mt-3">@t.Description</p>
+        @if (!string.IsNullOrEmpty(t.Itinerary))
+        {
+            <div class="p-3 rounded-4 mb-3" style="background:#f7f3ea;"><strong>Itinerary</strong><div>@t.Itinerary</div></div>
+        }
+        <div class="row g-3">
+            <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Date</div><strong>@t.TourDate.ToString("MMMM dd, yyyy")</strong></div></div>
+            <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Seats</div><strong>@t.AvailableSeats / @t.MaximumParticipants</strong></div></div>
+            <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Meeting point</div><strong>@(t.MeetingPoint ?? "Shared after booking")</strong></div></div>
+        </div>
+        <div class="mt-4">
+            @if (User.IsInRole("Tourist"))
+            {
+                if (t.CurrentUserStatus == TourParticipantStatus.Pending || t.CurrentUserStatus == TourParticipantStatus.Approved)
+                {
+                    <span class="chip me-2">Your status: @t.CurrentUserStatus</span>
+                    <form method="post" asp-page-handler="CancelParticipation" asp-route-id="@t.TourId" class="d-inline">
+                        <button class="btn btn-outline-danger">Cancel request</button>
+                    </form>
+                }
+                else if (t.AvailableSeats > 0 && t.Status == TourStatus.Upcoming)
+                {
+                    <form method="post" asp-page-handler="Participate" asp-route-id="@t.TourId">
+                        <button class="btn btn-success btn-lg rounded-pill px-4">Request to join</button>
+                    </form>
+                }
+                else
+                {
+                    <span class="chip chip-clay">Unavailable</span>
+                }
+            }
+            else if (User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn-success" asp-page="/Account/Login">Login as a tourist to join</a>
+            }
+        </div>
+    </div>
+</div>

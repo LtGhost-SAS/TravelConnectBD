@@ -1,0 +1,47 @@
+@page
+@model TravelConnectBD.Web.Pages.Account.MyTripsModel
+@{
+    ViewData["Title"] = "My Trips";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">Your plans</div>
+        <h2 class="mb-0">My trips</h2>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="tc-card p-4 h-100">
+            <h4>Groups</h4>
+            @if (Model.Groups.Count == 0)
+            {
+                <p class="text-muted">You have not joined any groups yet.</p>
+            }
+            @foreach (var g in Model.Groups)
+            {
+                <a asp-page="/Groups/Details" asp-route-id="@g.GroupId" class="d-block py-2 text-decoration-none border-bottom">
+                    <strong>@g.GroupName</strong>
+                    <div class="small text-muted">@g.DestinationName · @g.CurrentMembersCount members · @g.CurrentUserStatus</div>
+                </a>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="tc-card p-4 h-100">
+            <h4>Guided tours</h4>
+            @if (Model.Tours.Count == 0)
+            {
+                <p class="text-muted">No tour requests or bookings yet.</p>
+            }
+            @foreach (var t in Model.Tours)
+            {
+                <a asp-page="/Tours/Details" asp-route-id="@t.TourId" class="d-block py-2 text-decoration-none border-bottom">
+                    <strong>@t.Title</strong>
+                    <div class="small text-muted">@t.DestinationName · @t.TourDate.ToString("MMM dd") · @t.CurrentUserStatus</div>
+                </a>
+            }
+        </div>
+    </div>
+</div>

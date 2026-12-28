@@ -1,0 +1,366 @@
+using Microsoft.EntityFrameworkCore;
+using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.BLL.Interfaces;
+using TravelConnectBD.DAL.Entities;
+using TravelConnectBD.DAL.Enums;
+using TravelConnectBD.DAL.Interfaces;
+
+namespace TravelConnectBD.BLL.Services;
+
+public class SocialService : ISocialService
+{
+    private readonly IUnitOfWork _unitOfWork;
+
+    public SocialService(IUnitOfWork unitOfWork)
+    {
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<ServiceResult<List<PostDto>>> GetFeedAsync(
+        int? currentUserId,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
+        var posts = await _unitOfWork.Posts.Query()
+            .AsNoTracking()
+            .Include(p => p.User)
+            .Include(p => p.Images)
+            .Include(p => p.Likes)
+            .Include(p => p.Comments).ThenInclude(c => c.User)
+            .OrderByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<List<PostDto>>.Ok(posts.Select(p => MapPost(p, currentUserId)).ToList());
+    }
+
+    public async Task<ServiceResult<List<PostDto>>> GetUserPostsAsync(
+        int userId,
+        int? currentUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var posts = await _unitOfWork.Posts.Query()
+            .AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Include(p => p.User)
+            .Include(p => p.Images)
+            .Include(p => p.Likes)
+            .Include(p => p.Comments).ThenInclude(c => c.User)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<List<PostDto>>.Ok(posts.Select(p => MapPost(p, currentUserId)).ToList());
+    }
+
+    public async Task<ServiceResult<PostDto>> GetPostByIdAsync(
+        int postId,
+        int? currentUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var post = await _unitOfWork.Posts.Query()
+            .AsNoTracking()
+            .Include(p => p.User)
+            .Include(p => p.Images)
+            .Include(p => p.Likes)
+            .Include(p => p.Comments).ThenInclude(c => c.User)
+            .FirstOrDefaultAsync(p => p.PostId == postId, cancellationToken);
+
+        if (post is null)
+        {
+            return ServiceResult<PostDto>.Fail("Post not found.", 404);
+        }
+
+        return ServiceResult<PostDto>.Ok(MapPost(post, currentUserId));
+    }
+
+    public async Task<ServiceResult<PostDto>> CreatePostAsync(
+        int userId,
+        CreatePostDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Caption) && request.ImagePaths.Count == 0)
+        {
+            return ServiceResult<PostDto>.Fail("Post must contain a caption or at least one image.", 400);
+        }
+
+        var post = new Post
+        {
+            UserId = userId,
+            Caption = request.Caption?.Trim() ?? string.Empty,
+            CreatedAt = DateTime.UtcNow,
+            Images = request.ImagePaths.Select(path => new PostImage
+            {
+                ImagePath = path,
+                UploadedAt = DateTime.UtcNow
+            }).ToList()
+        };
+
+        await _unitOfWork.Posts.AddAsync(post, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await GetPostByIdAsync(post.PostId, userId, cancellationToken);
+    }
+
+    public async Task<ServiceResult<PostDto>> UpdatePostAsync(
+        int postId,
+        int userId,
+        UpdatePostDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
+        if (post is null)
+        {
+            return ServiceResult<PostDto>.Fail("Post not found.", 404);
+        }
+
+        if (post.UserId != userId)
+        {
+            return ServiceResult<PostDto>.Fail("You can only edit your own posts.", 403);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Caption))
+        {
+            return ServiceResult<PostDto>.Fail("Caption cannot be empty.", 400);
+        }
+
+        post.Caption = request.Caption.Trim();
+        post.UpdatedAt = DateTime.UtcNow;
+        _unitOfWork.Posts.Update(post);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await GetPostByIdAsync(postId, userId, cancellationToken);
+    }
+
+    public async Task<ServiceResult<bool>> DeletePostAsync(
+        int postId,
+        int userId,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
+        if (post is null)
+        {
+            return ServiceResult<bool>.Fail("Post not found.", 404);
+        }
+
+        if (post.UserId != userId && !isAdmin)
+        {
+            return ServiceResult<bool>.Fail("You can only delete your own posts.", 403);
+        }
+
+        _unitOfWork.Posts.Remove(post);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<bool>.Ok(true, "Post deleted.");
+    }
+
+    public async Task<ServiceResult<LikeToggleResultDto>> ToggleLikeAsync(
+        int postId,
+        int userId,
+        CancellationToken cancellationToken = default)
+    {
+        var postExists = await _unitOfWork.Posts.AnyAsync(p => p.PostId == postId, cancellationToken);
+        if (!postExists)
+        {
+            return ServiceResult<LikeToggleResultDto>.Fail("Post not found.", 404);
+        }
+
+        var existingLike = await _unitOfWork.Likes.FirstOrDefaultAsync(
+            l => l.PostId == postId && l.UserId == userId,
+            cancellationToken);
+
+        bool isLiked;
+        if (existingLike is not null)
+        {
+            _unitOfWork.Likes.Remove(existingLike);
+            isLiked = false;
+        }
+        else
+        {
+            await _unitOfWork.Likes.AddAsync(new Like
+            {
+                PostId = postId,
+                UserId = userId,
+                CreatedAt = DateTime.UtcNow
+            }, cancellationToken);
+            isLiked = true;
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var totalLikes = await _unitOfWork.Likes.Query()
+            .CountAsync(l => l.PostId == postId, cancellationToken);
+
+        return ServiceResult<LikeToggleResultDto>.Ok(new LikeToggleResultDto
+        {
+            IsLiked = isLiked,
+            TotalLikes = totalLikes
+        });
+    }
+
+    public async Task<ServiceResult<CommentDto>> AddCommentAsync(
+        int postId,
+        int userId,
+        CreateCommentDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.CommentText))
+        {
+            return ServiceResult<CommentDto>.Fail("Comment text is required.", 400);
+        }
+
+        var postExists = await _unitOfWork.Posts.AnyAsync(p => p.PostId == postId, cancellationToken);
+        if (!postExists)
+        {
+            return ServiceResult<CommentDto>.Fail("Post not found.", 404);
+        }
+
+        var comment = new Comment
+        {
+            PostId = postId,
+            UserId = userId,
+            CommentText = request.CommentText.Trim(),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.Comments.AddAsync(comment, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var user = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+
+        return ServiceResult<CommentDto>.Ok(new CommentDto
+        {
+            CommentId = comment.CommentId,
+            PostId = comment.PostId,
+            UserId = comment.UserId,
+            AuthorName = user?.FullName ?? "Traveler",
+            AuthorProfilePicture = user?.ProfilePicture,
+            CommentText = comment.CommentText,
+            CreatedAt = comment.CreatedAt
+        }, "Comment added.", 201);
+    }
+
+    public async Task<ServiceResult<CommentDto>> UpdateCommentAsync(
+        int commentId,
+        int userId,
+        CreateCommentDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var comment = await _unitOfWork.Comments.Query()
+            .Include(c => c.User)
+            .FirstOrDefaultAsync(c => c.CommentId == commentId, cancellationToken);
+
+        if (comment is null)
+        {
+            return ServiceResult<CommentDto>.Fail("Comment not found.", 404);
+        }
+
+        if (comment.UserId != userId)
+        {
+            return ServiceResult<CommentDto>.Fail("You can only edit your own comments.", 403);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.CommentText))
+        {
+            return ServiceResult<CommentDto>.Fail("Comment text is required.", 400);
+        }
+
+        comment.CommentText = request.CommentText.Trim();
+        comment.UpdatedAt = DateTime.UtcNow;
+        _unitOfWork.Comments.Update(comment);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<CommentDto>.Ok(new CommentDto
+        {
+            CommentId = comment.CommentId,
+            PostId = comment.PostId,
+            UserId = comment.UserId,
+            AuthorName = comment.User.FullName,
+            AuthorProfilePicture = comment.User.ProfilePicture,
+            CommentText = comment.CommentText,
+            CreatedAt = comment.CreatedAt,
+            UpdatedAt = comment.UpdatedAt
+        }, "Comment updated.");
+    }
+
+    public async Task<ServiceResult<bool>> DeleteCommentAsync(
+        int commentId,
+        int userId,
+        bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var comment = await _unitOfWork.Comments.GetByIdAsync(commentId, cancellationToken);
+        if (comment is null)
+        {
+            return ServiceResult<bool>.Fail("Comment not found.", 404);
+        }
+
+        if (comment.UserId != userId && !isAdmin)
+        {
+            return ServiceResult<bool>.Fail("You can only delete your own comments.", 403);
+        }
+
+        _unitOfWork.Comments.Remove(comment);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<bool>.Ok(true, "Comment deleted.");
+    }
+
+    public async Task<ServiceResult<bool>> SubmitReportAsync(
+        int reporterId,
+        CreateReportDto request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return ServiceResult<bool>.Fail("Reason is required.", 400);
+        }
+
+        await _unitOfWork.Reports.AddAsync(new Report
+        {
+            ReporterId = reporterId,
+            TargetType = request.TargetType,
+            TargetId = request.TargetId,
+            Reason = request.Reason.Trim(),
+            Status = ReportStatus.Pending,
+            CreatedAt = DateTime.UtcNow
+        }, cancellationToken);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return ServiceResult<bool>.Ok(true, "Report submitted.", 201);
+    }
+
+    private static PostDto MapPost(Post post, int? currentUserId) => new()
+    {
+        PostId = post.PostId,
+        UserId = post.UserId,
+        AuthorName = post.User?.FullName ?? "Deleted User",
+        AuthorProfilePicture = post.User?.ProfilePicture,
+        AuthorRole = post.User?.Role ?? UserRole.Tourist,
+        Caption = post.Caption,
+        ImagePaths = post.Images.OrderBy(i => i.ImageId).Select(i => i.ImagePath).ToList(),
+        LikesCount = post.Likes.Count,
+        CommentsCount = post.Comments.Count,
+        IsLikedByCurrentUser = currentUserId.HasValue && post.Likes.Any(l => l.UserId == currentUserId.Value),
+        CreatedAt = post.CreatedAt,
+        UpdatedAt = post.UpdatedAt,
+        Comments = post.Comments
+            .OrderBy(c => c.CreatedAt)
+            .Select(c => new CommentDto
+            {
+                CommentId = c.CommentId,
+                PostId = c.PostId,
+                UserId = c.UserId,
+                AuthorName = c.User?.FullName ?? "Deleted User",
+                AuthorProfilePicture = c.User?.ProfilePicture,
+                CommentText = c.CommentText,
+                CreatedAt = c.CreatedAt,
+                UpdatedAt = c.UpdatedAt
+            }).ToList()
+    };
+}

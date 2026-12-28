@@ -1,0 +1,28 @@
+@page
+@model TravelConnectBD.Web.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Login";
+}
+
+<div class="auth-panel">
+    <div class="tc-card p-4 p-md-5">
+        <div class="eyebrow mb-2">Welcome back</div>
+        <h2 class="mb-3">Sign in to TravelConnect BD</h2>
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+        <form method="post">
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="form-label">Email</label>
+                <input asp-for="Input.Email" class="form-control" type="email" required />
+            </div>
+            <div class="mb-4">
+                <label asp-for="Input.Password" class="form-label">Password</label>
+                <input asp-for="Input.Password" class="form-control" type="password" required />
+            </div>
+            <button type="submit" class="btn btn-success w-100 py-2">Login</button>
+        </form>
+        <p class="text-center mt-4 mb-0">New here? <a asp-page="/Account/Register">Create an account</a></p>
+    </div>
+</div>

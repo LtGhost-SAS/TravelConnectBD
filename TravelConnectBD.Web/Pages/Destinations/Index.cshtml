@@ -1,0 +1,79 @@
+@page
+@model TravelConnectBD.Web.Pages.Destinations.IndexModel
+@{
+    ViewData["Title"] = "Destinations";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">From hills to the Bay of Bengal</div>
+        <h2 class="mb-0">Destinations</h2>
+    </div>
+</div>
+
+<form method="get" class="tc-card p-3 mb-4">
+    <div class="row g-2">
+        <div class="col-md-4">
+            <input type="text" name="query" value="@Model.Query" class="form-control" placeholder="Search place, district..." />
+        </div>
+        <div class="col-md-3">
+            <select name="division" class="form-select">
+                <option value="">All divisions</option>
+                @foreach (var div in new[] { "Dhaka", "Chattogram", "Sylhet", "Khulna", "Rajshahi", "Rangpur", "Barishal", "Mymensingh" })
+                {
+                    <option value="@div" selected="@(Model.Division == div)">@div</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="text" name="category" value="@Model.Category" class="form-control" placeholder="Category (beach, hills...)" />
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-success w-100">Search</button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Destinations.Count == 0)
+{
+    <div class="tc-card empty-state">
+        <i class="bi bi-map"></i>
+        <h4 class="mt-3">No destinations yet</h4>
+        <p class="mb-0">Admins can add places from the catalog.</p>
+    </div>
+}
+
+<div class="row g-4">
+    @foreach (var d in Model.Destinations)
+    {
+        <div class="col-md-6 col-xl-4">
+            <a asp-page="/Destinations/Details" asp-route-id="@d.DestinationId" class="text-decoration-none text-dark">
+                <div class="tc-card h-100 overflow-hidden">
+                    @if (d.ImagePaths.Count > 0)
+                    {
+                        <img class="cover-photo rounded-0" src="@MediaUrl.Combine(Model.ApiBaseUrl, d.ImagePaths[0])" style="height: 180px; width: 100%; object-fit: cover;" alt="@d.Name" />
+                    }
+                    else
+                    {
+                        <div class="cover-strip" style="--h: @MediaUrl.Hue(d.Name)"></div>
+                    }
+                    <div class="p-4">
+                        <div class="d-flex justify-content-between gap-2">
+                            <h4>@d.Name</h4>
+                            @if (!string.IsNullOrEmpty(d.Category))
+                            {
+                                <span class="chip">@d.Category</span>
+                            }
+                        </div>
+                        <div class="text-muted small mb-2">@d.District, @d.Division</div>
+                        <p class="mb-2">@(d.Description.Length > 140 ? d.Description[..140] + "…" : d.Description)</p>
+                        @if (d.EstimatedCost.HasValue)
+                        {
+                            <div class="fw-semibold text-success">From ৳@d.EstimatedCost.Value.ToString("N0")</div>
+                        }
+                    </div>
+                </div>
+            </a>
+        </div>
+    }
+</div>

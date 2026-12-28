@@ -1,0 +1,70 @@
+@page
+@model TravelConnectBD.Web.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="auth-panel" style="max-width: 640px;">
+    <div class="tc-card p-4 p-md-5">
+        <div class="eyebrow mb-2">Join the community</div>
+        <h2 class="mb-3">Create your account</h2>
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="alert alert-danger">@Model.ErrorMessage</div>
+        }
+        <form method="post">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Input.FullName" class="form-label">Full name</label>
+                    <input asp-for="Input.FullName" class="form-control" required />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.PhoneNumber" class="form-label">Phone</label>
+                    <input asp-for="Input.PhoneNumber" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.Email" class="form-label">Email</label>
+                    <input asp-for="Input.Email" class="form-control" type="email" required />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.Password" class="form-label">Password</label>
+                    <input asp-for="Input.Password" class="form-control" type="password" minlength="6" required />
+                </div>
+                <div class="col-12">
+                    <label asp-for="Input.AccountType" class="form-label">I am a</label>
+                    <select asp-for="Input.AccountType" class="form-select" id="accountTypeSelect">
+                        <option value="@UserRole.Tourist">Tourist</option>
+                        <option value="@UserRole.TourGuide">Tour guide</option>
+                    </select>
+                </div>
+            </div>
+            <div id="tourGuideFields" class="border rounded-4 p-3 mt-3" style="display:none; background:#f7f3ea;">
+                <h6>Tour guide details</h6>
+                <div class="mb-2">
+                    <label asp-for="Input.Experience" class="form-label">Years of experience</label>
+                    <input asp-for="Input.Experience" class="form-control" type="number" min="0" />
+                </div>
+                <div class="mb-2">
+                    <label asp-for="Input.Specialization" class="form-label">Specialization</label>
+                    <input asp-for="Input.Specialization" class="form-control" placeholder="Hill tracts, Sundarbans, heritage..." />
+                </div>
+                <div>
+                    <label asp-for="Input.ProfessionalDescription" class="form-label">About your work</label>
+                    <textarea asp-for="Input.ProfessionalDescription" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-success w-100 py-2 mt-4">Create account</button>
+        </form>
+        <p class="text-center mt-3 mb-0">Already registered? <a asp-page="/Account/Login">Login</a></p>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const select = document.getElementById('accountTypeSelect');
+        const guideBox = document.getElementById('tourGuideFields');
+        const toggle = () => guideBox.style.display = select.value === 'TourGuide' ? 'block' : 'none';
+        select.addEventListener('change', toggle);
+        toggle();
+    </script>
+}

@@ -1,0 +1,93 @@
+@page
+@model TravelConnectBD.Web.Pages.Groups.IndexModel
+@{
+    ViewData["Title"] = "Travel Groups";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">Travel together</div>
+        <h2 class="mb-0">Groups</h2>
+    </div>
+</div>
+
+<form method="get" class="tc-card p-3 mb-4">
+    <div class="row g-2">
+        <div class="col-md-6">
+            <input type="text" name="query" value="@Model.Query" class="form-control" placeholder="Search groups..." />
+        </div>
+        <div class="col-md-4">
+            <select name="destinationId" class="form-select">
+                <option value="">Any destination</option>
+                @foreach (var d in Model.Destinations)
+                {
+                    <option value="@d.DestinationId" selected="@(Model.DestinationId == d.DestinationId)">@d.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-success w-100" type="submit">Search</button>
+        </div>
+    </div>
+</form>
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="tc-card p-4 mb-4">
+        <h4>Start a group</h4>
+        <form method="post" asp-page-handler="Create" class="row g-2">
+            <div class="col-md-4"><input asp-for="NewGroup.GroupName" class="form-control" placeholder="Group name" required /></div>
+            <div class="col-md-3">
+                <select asp-for="NewGroup.DestinationId" class="form-select">
+                    <option value="">Destination</option>
+                    @foreach (var d in Model.Destinations)
+                    {
+                        <option value="@d.DestinationId">@d.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2"><input asp-for="NewGroup.TravelDate" type="date" class="form-control" /></div>
+            <div class="col-md-1"><input asp-for="NewGroup.MaximumMembers" type="number" min="2" class="form-control" /></div>
+            <div class="col-md-2">
+                <select asp-for="NewGroup.PrivacyType" class="form-select">
+                    <option value="@GroupPrivacyType.Public">Public</option>
+                    <option value="@GroupPrivacyType.Private">Private</option>
+                </select>
+            </div>
+            <div class="col-md-10"><input asp-for="NewGroup.Description" class="form-control" placeholder="What is this trip about?" /></div>
+            <div class="col-md-2"><button type="submit" class="btn btn-success w-100">Create</button></div>
+        </form>
+    </div>
+}
+
+@if (Model.Groups.Count == 0)
+{
+    <div class="tc-card empty-state">
+        <i class="bi bi-people"></i>
+        <h4 class="mt-3">No groups yet</h4>
+        <p class="mb-0">Create one and invite fellow travelers.</p>
+    </div>
+}
+
+<div class="row g-4">
+    @foreach (var g in Model.Groups)
+    {
+        <div class="col-md-6">
+            <div class="tc-card h-100 p-4">
+                <div class="d-flex justify-content-between">
+                    <h4><a asp-page="/Groups/Details" asp-route-id="@g.GroupId" class="text-decoration-none">@g.GroupName</a></h4>
+                    <span class="chip">@g.CurrentMembersCount / @g.MaximumMembers</span>
+                </div>
+                <div class="text-muted small mb-2">
+                    @g.CreatorName · @(g.DestinationName ?? "Flexible") · @g.PrivacyType
+                    @if (g.TravelDate.HasValue)
+                    {
+                        <span>· @g.TravelDate.Value.ToString("MMM dd, yyyy")</span>
+                    }
+                </div>
+                <p>@g.Description</p>
+                <a asp-page="/Groups/Details" asp-route-id="@g.GroupId" class="btn btn-outline-success btn-sm">Open group</a>
+            </div>
+        </div>
+    }
+</div>

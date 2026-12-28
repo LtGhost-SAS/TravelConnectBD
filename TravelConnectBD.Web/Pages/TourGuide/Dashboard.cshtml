@@ -1,0 +1,106 @@
+@page
+@model TravelConnectBD.Web.Pages.TourGuide.DashboardModel
+@{
+    ViewData["Title"] = "Guide Dashboard";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">Tour guide</div>
+        <h2 class="mb-0">Your tours</h2>
+    </div>
+</div>
+
+<div class="tc-card p-4 mb-4">
+    <h4>Publish a tour</h4>
+    <form method="post" asp-page-handler="CreateTour" class="row g-2">
+        <div class="col-md-4"><input asp-for="NewTour.Title" class="form-control" placeholder="Title" required /></div>
+        <div class="col-md-4">
+            <select asp-for="NewTour.DestinationId" class="form-select" required>
+                <option value="">Destination</option>
+                @foreach (var d in Model.Destinations)
+                {
+                    <option value="@d.DestinationId">@d.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2"><input asp-for="NewTour.TourDate" type="date" class="form-control" required /></div>
+        <div class="col-md-2"><input asp-for="NewTour.Duration" class="form-control" placeholder="3 Days" required /></div>
+        <div class="col-md-3"><input asp-for="NewTour.CostPerPerson" type="number" step="100" class="form-control" placeholder="Cost ৳" required /></div>
+        <div class="col-md-2"><input asp-for="NewTour.MaximumParticipants" type="number" min="1" class="form-control" placeholder="Max" required /></div>
+        <div class="col-md-3"><input asp-for="NewTour.RegistrationDeadline" type="date" class="form-control" placeholder="Deadline" /></div>
+        <div class="col-md-4"><input asp-for="NewTour.MeetingPoint" class="form-control" placeholder="Meeting point" /></div>
+        <div class="col-md-6"><textarea asp-for="NewTour.Description" class="form-control" rows="2" placeholder="Description" required></textarea></div>
+        <div class="col-md-6"><textarea asp-for="NewTour.Itinerary" class="form-control" rows="2" placeholder="Itinerary"></textarea></div>
+        <div class="col-12"><button type="submit" class="btn btn-success">Publish tour</button></div>
+    </form>
+</div>
+
+@if (Model.MyTours.Count == 0)
+{
+    <div class="tc-card empty-state"><p class="mb-0">You have not published any tours yet.</p></div>
+}
+
+@foreach (var t in Model.MyTours)
+{
+    <div class="tc-card mb-3">
+        <div class="p-4 border-bottom d-flex justify-content-between flex-wrap gap-2">
+            <div>
+                <h4 class="mb-1">@t.Title</h4>
+                <div class="text-muted">@t.DestinationName · @t.TourDate.ToString("MMM dd, yyyy") · ৳@t.CostPerPerson.ToString("N0")</div>
+                <span class="chip mt-2">@t.ConfirmedParticipantsCount / @t.MaximumParticipants confirmed</span>
+                <span class="chip">@t.Status</span>
+            </div>
+            <div class="d-flex gap-2">
+                @if (t.Status == TourStatus.Upcoming)
+                {
+                    <form method="post" asp-page-handler="CancelTour" asp-route-tourId="@t.TourId" onsubmit="return confirm('Cancel this tour?');">
+                        <button class="btn btn-outline-danger btn-sm">Cancel</button>
+                    </form>
+                }
+                <form method="post" asp-page-handler="DeleteTour" asp-route-tourId="@t.TourId" onsubmit="return confirm('Delete this tour?');">
+                    <button class="btn btn-outline-secondary btn-sm">Delete</button>
+                </form>
+            </div>
+        </div>
+        <div class="p-4">
+            <h6>Edit details</h6>
+            <form method="post" asp-page-handler="UpdateTour" asp-route-tourId="@t.TourId" class="row g-2 mb-4">
+                <input type="hidden" asp-for="EditTour.DestinationId" value="@t.DestinationId" />
+                <div class="col-md-4"><input name="EditTour.Title" value="@t.Title" class="form-control" /></div>
+                <div class="col-md-2"><input name="EditTour.Duration" value="@t.Duration" class="form-control" /></div>
+                <div class="col-md-3"><input name="EditTour.CostPerPerson" value="@t.CostPerPerson" type="number" class="form-control" /></div>
+                <div class="col-md-3"><input name="EditTour.MaximumParticipants" value="@t.MaximumParticipants" type="number" class="form-control" /></div>
+                <div class="col-md-6"><input name="EditTour.Description" value="@t.Description" class="form-control" /></div>
+                <div class="col-md-6"><input name="EditTour.Itinerary" value="@t.Itinerary" class="form-control" /></div>
+                <input type="hidden" name="EditTour.TourDate" value="@t.TourDate.ToString("yyyy-MM-dd")" />
+                <div class="col-12"><button class="btn btn-outline-success btn-sm">Save changes</button></div>
+            </form>
+            <h6>Participants</h6>
+            @if (t.Participants.Count == 0)
+            {
+                <p class="text-muted mb-0">No requests yet.</p>
+            }
+            @foreach (var p in t.Participants)
+            {
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                    <div>
+                        <strong>@p.FullName</strong> <span class="text-muted">@p.Email</span>
+                        <span class="chip ms-1">@p.Status</span>
+                    </div>
+                    @if (p.Status == TourParticipantStatus.Pending)
+                    {
+                        <div class="d-flex gap-1">
+                            <form method="post" asp-page-handler="HandleParticipant" asp-route-tourId="@t.TourId" asp-route-participantUserId="@p.UserId" asp-route-approve="true">
+                                <button class="btn btn-success btn-sm">Approve</button>
+                            </form>
+                            <form method="post" asp-page-handler="HandleParticipant" asp-route-tourId="@t.TourId" asp-route-participantUserId="@p.UserId" asp-route-approve="false">
+                                <button class="btn btn-outline-danger btn-sm">Reject</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}

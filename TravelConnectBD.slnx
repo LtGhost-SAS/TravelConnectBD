@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="TravelConnectBD.API/TravelConnectBD.API.csproj" />
+  <Project Path="TravelConnectBD.BLL/TravelConnectBD.BLL.csproj" />
+  <Project Path="TravelConnectBD.DAL/TravelConnectBD.DAL.csproj" />
+  <Project Path="TravelConnectBD.Web/TravelConnectBD.Web.csproj" />
+</Solution>

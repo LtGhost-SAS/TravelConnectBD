@@ -1,0 +1,106 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · TravelConnect BD</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/TravelConnectBD.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    @{
+        var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+        bool NavActive(string path) => currentPage.Equals(path, StringComparison.OrdinalIgnoreCase)
+            || currentPage.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
+    }
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark tc-nav sticky-top">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center" asp-page="/Index">
+                    <span class="brand-mark"><i class="bi bi-geo-alt-fill"></i></span>
+                    TravelConnect BD
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item"><a class="nav-link @(NavActive("/Index") ? "active" : "")" asp-page="/Index">Feed</a></li>
+                        <li class="nav-item"><a class="nav-link @(NavActive("/Destinations") ? "active" : "")" asp-page="/Destinations/Index">Destinations</a></li>
+                        <li class="nav-item"><a class="nav-link @(NavActive("/Groups") ? "active" : "")" asp-page="/Groups/Index">Groups</a></li>
+                        <li class="nav-item"><a class="nav-link @(NavActive("/Tours") ? "active" : "")" asp-page="/Tours/Index">Tours</a></li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item"><a class="nav-link @(NavActive("/Account/MyTrips") ? "active" : "")" asp-page="/Account/MyTrips">My Trips</a></li>
+                        }
+                        @if (User.IsInRole("TourGuide"))
+                        {
+                            <li class="nav-item"><a class="nav-link text-warning" asp-page="/TourGuide/Dashboard">Guide</a></li>
+                        }
+                        @if (User.IsInRole("Manager") || User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Manager/Dashboard">Manager</a></li>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item"><a class="nav-link text-warning" asp-page="/Admin/Dashboard">Admin</a></li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav align-items-lg-center gap-lg-2">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-page="/Account/Profile"><i class="bi bi-person-circle me-1"></i>@User.Identity.Name</a>
+                            </li>
+                            <li class="nav-item">
+                                <form method="post" asp-page="/Account/Logout">
+                                    <button type="submit" class="btn btn-sm btn-outline-light rounded-pill px-3">Logout</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Account/Login">Login</a></li>
+                            <li class="nav-item">
+                                <a class="btn btn-gold btn-sm rounded-pill px-3" asp-page="/Account/Register">Join free</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container page-shell pt-4">
+        @if (TempData["StatusMessage"] is string msg)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @msg
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="footer-bar py-4 mt-auto">
+        <div class="container d-flex flex-wrap justify-content-between gap-2">
+            <span>© @DateTime.UtcNow.Year TravelConnect BD — explore Bangladesh together.</span>
+            <span>
+                <a asp-page="/Privacy">About</a>
+            </span>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

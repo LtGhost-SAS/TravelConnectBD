@@ -1,0 +1,89 @@
+@page
+@model TravelConnectBD.Web.Pages.Admin.DashboardModel
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<div class="section-title">
+    <div>
+        <div class="eyebrow">Platform</div>
+        <h2 class="mb-0">Admin overview</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-success" asp-page="/Admin/Users">Users</a>
+        <a class="btn btn-outline-success" asp-page="/Admin/Catalog">Catalog</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Users</div><h3>@Model.Stats.TotalUsers</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Posts</div><h3>@Model.Stats.TotalPosts</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Groups / tours</div><h3>@Model.Stats.TotalGroups / @Model.Stats.TotalTours</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Pending reports</div><h3 class="text-danger">@Model.Stats.PendingReports</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Tourists</div><h3>@Model.Stats.TotalTourists</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Guides</div><h3>@Model.Stats.TotalTourGuides</h3></div></div>
+    <div class="col-md-3"><div class="stat-tile"><div class="small text-muted">Destinations</div><h3>@Model.Stats.TotalDestinations</h3></div></div>
+</div>
+
+<div class="tc-card p-4 mb-4">
+    <h4>Create a user</h4>
+    <form method="post" asp-page-handler="CreateUser" class="row g-2">
+        <div class="col-md-3"><input asp-for="NewUser.FullName" class="form-control" placeholder="Full name" required /></div>
+        <div class="col-md-3"><input asp-for="NewUser.Email" type="email" class="form-control" placeholder="Email" required /></div>
+        <div class="col-md-2"><input asp-for="NewUser.Password" type="password" class="form-control" placeholder="Password" required /></div>
+        <div class="col-md-2">
+            <select asp-for="NewUser.Role" class="form-select">
+                <option value="@UserRole.Manager">Manager</option>
+                <option value="@UserRole.Tourist">Tourist</option>
+                <option value="@UserRole.TourGuide">Tour guide</option>
+                <option value="@UserRole.Admin">Admin</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="btn btn-success w-100">Create</button></div>
+    </form>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="tc-card p-4">
+            <h4>Reports</h4>
+            @if (Model.Reports.Count == 0)
+            {
+                <p class="text-muted mb-0">No reports.</p>
+            }
+            @foreach (var r in Model.Reports)
+            {
+                <div class="py-2 border-bottom d-flex justify-content-between gap-2">
+                    <div>
+                        <strong>@r.TargetType #@r.TargetId</strong> · @r.ReporterName
+                        <div class="small text-muted">@r.Reason</div>
+                        <span class="chip">@r.Status</span>
+                    </div>
+                    @if (r.Status == ReportStatus.Pending)
+                    {
+                        <div class="d-flex flex-column gap-1">
+                            <form method="post" asp-page-handler="UpdateReport" asp-route-reportId="@r.ReportId" asp-route-status="@ReportStatus.Resolved">
+                                <button class="btn btn-success btn-sm w-100">Resolve</button>
+                            </form>
+                            <form method="post" asp-page-handler="UpdateReport" asp-route-reportId="@r.ReportId" asp-route-status="@ReportStatus.Dismissed">
+                                <button class="btn btn-outline-secondary btn-sm w-100">Dismiss</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="tc-card p-4">
+            <h4>Audit log</h4>
+            @foreach (var log in Model.AuditLogs.Take(20))
+            {
+                <div class="small py-2 border-bottom">
+                    <strong>@log.Action</strong> by @log.PerformedByName
+                    <div class="text-muted">@log.Description · @log.CreatedAt.ToLocalTime().ToString("g")</div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

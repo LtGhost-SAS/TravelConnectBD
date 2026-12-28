@@ -1,0 +1,56 @@
+@page "{id:int}"
+@model TravelConnectBD.Web.Pages.Destinations.DetailsModel
+@{
+    ViewData["Title"] = Model.Destination?.Name ?? "Destination";
+    var d = Model.Destination!;
+}
+
+<div class="tc-card overflow-hidden mb-4">
+    @if (d.ImagePaths.Count > 0)
+    {
+        <img class="cover-photo rounded-0" src="@MediaUrl.Combine(Model.ApiBaseUrl, d.ImagePaths[0])" style="height: 280px;" alt="" />
+    }
+    else
+    {
+        <div class="cover-strip" style="--h: @MediaUrl.Hue(d.Name); height: 220px;"></div>
+    }
+    <div class="p-4 p-md-5">
+        <div class="eyebrow">@d.Division division</div>
+        <h1>@d.Name</h1>
+        <p class="lead text-muted">@d.District · @(d.Category ?? "Travel destination")</p>
+        <p class="fs-5">@d.Description</p>
+        <div class="row g-3 mt-1">
+            @if (!string.IsNullOrEmpty(d.BestTimeToVisit))
+            {
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Best time</div><strong>@d.BestTimeToVisit</strong></div></div>
+            }
+            @if (d.EstimatedCost.HasValue)
+            {
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Typical cost</div><strong>৳@d.EstimatedCost.Value.ToString("N0")</strong></div></div>
+            }
+            @if (!string.IsNullOrEmpty(d.Attractions))
+            {
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Highlights</div><strong>@d.Attractions</strong></div></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12">
+        <div class="tc-card p-4">
+            <h4>Guided tours</h4>
+            @if (Model.Tours.Count == 0)
+            {
+                <p class="text-muted mb-0">No upcoming tours for this place.</p>
+            }
+            @foreach (var t in Model.Tours)
+            {
+                <a asp-page="/Tours/Details" asp-route-id="@t.TourId" class="d-block py-2 border-bottom text-decoration-none">
+                    <strong>@t.Title</strong>
+                    <div class="small text-muted">@t.TourDate.ToString("MMM dd") · ৳@t.CostPerPerson.ToString("N0")</div>
+                </a>
+            }
+        </div>
+    </div>
+</div>
