@@ -14,6 +14,8 @@ public class LoginModel : PageModel
 
     public LoginModel(ApiClient api) => _api = api;
 
+    public string ApiBaseUrl => _api.ApiBaseUrl;
+
     [BindProperty]
     public LoginRequestDto Input { get; set; } = new();
 

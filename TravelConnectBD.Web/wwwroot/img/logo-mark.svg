@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TravelConnect BD">
+  <defs><clipPath id="tcbd-sail"><path d="M34 10 L45 12 L49.5 40 L30 43 Z"/></clipPath></defs>
+  <rect width="64" height="64" rx="18" fill="#0d5c3f"/>
+  <circle cx="27" cy="29" r="15" fill="#e03c31"/>
+  <path d="M34 10 L45 12 L49.5 40 L30 43 Z" fill="#fbf7ee"/>
+  <g clip-path="url(#tcbd-sail)" stroke="#0d5c3f" stroke-width="1.7"><path d="M28 19 L56 23.5 M28 28.5 L56 33"/></g>
+  <path d="M4 33 C12 49 46 52 60 30 C48 44 18 45 4 33 Z" fill="#f2a900"/>
+</svg>

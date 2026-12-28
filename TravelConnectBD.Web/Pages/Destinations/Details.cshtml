@@ -1,38 +1,44 @@
-@page "{id:int}"
+﻿@page "{id:int}"
 @model TravelConnectBD.Web.Pages.Destinations.DetailsModel
 @{
     ViewData["Title"] = Model.Destination?.Name ?? "Destination";
     var d = Model.Destination!;
 }
 
-<div class="tc-card overflow-hidden mb-4">
-    @if (d.ImagePaths.Count > 0)
-    {
-        <img class="cover-photo rounded-0" src="@MediaUrl.Combine(Model.ApiBaseUrl, d.ImagePaths[0])" style="height: 280px;" alt="" />
-    }
-    else
-    {
-        <div class="cover-strip" style="--h: @MediaUrl.Hue(d.Name); height: 220px;"></div>
-    }
-    <div class="p-4 p-md-5">
-        <div class="eyebrow">@d.Division division</div>
-        <h1>@d.Name</h1>
-        <p class="lead text-muted">@d.District · @(d.Category ?? "Travel destination")</p>
-        <p class="fs-5">@d.Description</p>
-        <div class="row g-3 mt-1">
+@section Hero {
+    <section class="stage stage-short @(d.ImagePaths.Count == 0 ? "stage-plain" : "")"
+             style="@(d.ImagePaths.Count == 0 ? "" : $"--stage-photo: url('{MediaUrl.Combine(Model.ApiBaseUrl, d.ImagePaths[0])}')")">
+        <div class="container stage-inner">
+            <a class="stage-back" asp-page="/Destinations/Index"><i class="bi bi-arrow-left" aria-hidden="true"></i> All destinations</a>
+            @if (PlaceNames.InBangla(d.Name) is string bnName)
+            {
+                <p class="stage-bn" lang="bn">@bnName</p>
+            }
+            <h1 class="stage-title">@d.Name</h1>
+            <p class="stage-sub">@d.District, @d.Division division@(string.IsNullOrEmpty(d.Category) ? "" : $". {d.Category}")</p>
+        </div>
+    </section>
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <p class="fs-5 mb-0" style="white-space: pre-line;">@d.Description</p>
+    </div>
+    <div class="col-lg-5">
+        <dl class="facts tc-card">
             @if (!string.IsNullOrEmpty(d.BestTimeToVisit))
             {
-                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Best time</div><strong>@d.BestTimeToVisit</strong></div></div>
+                <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i>Best time to go</dt><dd>@d.BestTimeToVisit</dd></div>
             }
             @if (d.EstimatedCost.HasValue)
             {
-                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Typical cost</div><strong>৳@d.EstimatedCost.Value.ToString("N0")</strong></div></div>
+                <div><dt><i class="bi bi-wallet2" aria-hidden="true"></i>Typical cost per person</dt><dd>৳@d.EstimatedCost.Value.ToString("N0")</dd></div>
             }
             @if (!string.IsNullOrEmpty(d.Attractions))
             {
-                <div class="col-md-4"><div class="stat-tile"><div class="small text-muted">Highlights</div><strong>@d.Attractions</strong></div></div>
+                <div><dt><i class="bi bi-stars" aria-hidden="true"></i>Don't miss</dt><dd>@d.Attractions</dd></div>
             }
-        </div>
+        </dl>
     </div>
 </div>
 
@@ -42,13 +48,13 @@
             <h4>Guided tours</h4>
             @if (Model.Tours.Count == 0)
             {
-                <p class="text-muted mb-0">No upcoming tours for this place.</p>
+                <p class="text-muted mb-0">No guides have scheduled a tour here yet. Check back soon, or ask in a travel group.</p>
             }
             @foreach (var t in Model.Tours)
             {
                 <a asp-page="/Tours/Details" asp-route-id="@t.TourId" class="d-block py-2 border-bottom text-decoration-none">
                     <strong>@t.Title</strong>
-                    <div class="small text-muted">@t.TourDate.ToString("MMM dd") · ৳@t.CostPerPerson.ToString("N0")</div>
+                    <div class="small text-muted">@t.TourDate.ToString("MMM dd"), ৳@t.CostPerPerson.ToString("N0") per person</div>
                 </a>
             }
         </div>

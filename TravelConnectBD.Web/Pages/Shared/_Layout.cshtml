@@ -4,9 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · TravelConnect BD</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -21,11 +22,14 @@
     <header>
         <nav class="navbar navbar-expand-lg navbar-dark tc-nav sticky-top">
             <div class="container">
-                <a class="navbar-brand d-flex align-items-center" asp-page="/Index">
-                    <span class="brand-mark"><i class="bi bi-geo-alt-fill"></i></span>
-                    TravelConnect BD
+                <a class="navbar-brand brand" asp-page="/Index" aria-label="TravelConnect BD, home">
+                    <img class="brand-logo" src="~/img/logo-mark.svg" width="40" height="40" alt="" />
+                    <span class="brand-word" aria-hidden="true">
+                        <span class="brand-name">TravelConnect</span>
+                        <span class="brand-bn" lang="bn">বাংলাদেশ</span>
+                    </span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Open menu">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
@@ -40,22 +44,25 @@
                         }
                         @if (User.IsInRole("TourGuide"))
                         {
-                            <li class="nav-item"><a class="nav-link text-warning" asp-page="/TourGuide/Dashboard">Guide</a></li>
+                            <li class="nav-item"><a class="nav-link nav-role @(NavActive("/TourGuide") ? "active" : "")" asp-page="/TourGuide/Dashboard">Guide panel</a></li>
                         }
                         @if (User.IsInRole("Manager") || User.IsInRole("Admin"))
                         {
-                            <li class="nav-item"><a class="nav-link" asp-page="/Manager/Dashboard">Manager</a></li>
+                            <li class="nav-item"><a class="nav-link nav-role @(NavActive("/Manager") ? "active" : "")" asp-page="/Manager/Dashboard">Manager</a></li>
                         }
                         @if (User.IsInRole("Admin"))
                         {
-                            <li class="nav-item"><a class="nav-link text-warning" asp-page="/Admin/Dashboard">Admin</a></li>
+                            <li class="nav-item"><a class="nav-link nav-role @(NavActive("/Admin") ? "active" : "")" asp-page="/Admin/Dashboard">Admin</a></li>
                         }
                     </ul>
                     <ul class="navbar-nav align-items-lg-center gap-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-page="/Account/Profile"><i class="bi bi-person-circle me-1"></i>@User.Identity.Name</a>
+                                @await Component.InvokeAsync("NotificationBell")
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(NavActive("/Account/Profile") ? "active" : "")" asp-page="/Account/Profile"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>@User.Identity.Name</a>
                             </li>
                             <li class="nav-item">
                                 <form method="post" asp-page="/Account/Logout">
@@ -76,12 +83,14 @@
         </nav>
     </header>
 
-    <div class="container page-shell pt-4">
+    @await RenderSectionAsync("Hero", required: false)
+
+    <div class="container page-shell">
         @if (TempData["StatusMessage"] is string msg)
         {
             <div class="alert alert-success alert-dismissible fade show" role="alert">
                 @msg
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         }
         <main role="main">
@@ -89,12 +98,26 @@
         </main>
     </div>
 
-    <footer class="footer-bar py-4 mt-auto">
-        <div class="container d-flex flex-wrap justify-content-between gap-2">
-            <span>© @DateTime.UtcNow.Year TravelConnect BD — explore Bangladesh together.</span>
-            <span>
-                <a asp-page="/Privacy">About</a>
-            </span>
+    <footer class="footer-bar pb-4 mt-auto">
+        <div class="container">
+            <div class="row g-4 align-items-start">
+                <div class="col-md-5">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <img src="~/img/logo-mark.svg" width="36" height="36" alt="" />
+                        <span class="brand-font">TravelConnect BD</span>
+                    </div>
+                    <p class="mb-0">Find travel friends, local guides and new places across Bangladesh.</p>
+                </div>
+                <div class="col-6 col-md-3">
+                    <a class="d-block" asp-page="/Destinations/Index">Destinations</a>
+                    <a class="d-block" asp-page="/Groups/Index">Travel groups</a>
+                    <a class="d-block" asp-page="/Tours/Index">Guided tours</a>
+                </div>
+                <div class="col-6 col-md-4 text-md-end">
+                    <a class="d-block" asp-page="/Privacy">About and privacy</a>
+                    <span class="d-block small mt-2">&copy; @DateTime.UtcNow.Year TravelConnect BD</span>
+                </div>
+            </div>
         </div>
     </footer>
 

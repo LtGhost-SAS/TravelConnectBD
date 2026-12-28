@@ -14,16 +14,42 @@ public class IndexModel : PageModel
     public IndexModel(ApiClient api) => _api = api;
 
     public List<PostDto> Posts { get; set; } = new();
+    public List<DestinationDto> Destinations { get; set; } = new();
     public int? CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     public string ApiBaseUrl => _api.ApiBaseUrl;
 
     public async Task OnGetAsync()
     {
+        var places = await _api.GetAsync<List<DestinationDto>>("api/destinations");
+        if (places.Success && places.Data is not null)
+        {
+            Destinations = places.Data;
+        }
+
+        // The feed API needs a signed-in user, so guests see an invitation instead.
+        if (User.Identity?.IsAuthenticated != true) return;
+
         var res = await _api.GetAsync<List<PostDto>>("api/posts");
         if (res.Success && res.Data is not null)
         {
             Posts = res.Data;
         }
+    }
+
+    public async Task<IActionResult> OnPostUpdatePostAsync(int postId, string caption)
+    {
+        if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
+        var res = await _api.PutAsync<PostDto>($"api/posts/{postId}", new UpdatePostDto { Caption = caption ?? string.Empty });
+        TempData["StatusMessage"] = res.Success ? "Post updated." : res.Message;
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostUpdateCommentAsync(int commentId, string commentText)
+    {
+        if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
+        var res = await _api.PutAsync<CommentDto>($"api/posts/comments/{commentId}", new CreateCommentDto { CommentText = commentText ?? string.Empty });
+        TempData["StatusMessage"] = res.Success ? "Comment updated." : res.Message;
+        return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostCreatePostAsync(string caption, List<IFormFile>? images)

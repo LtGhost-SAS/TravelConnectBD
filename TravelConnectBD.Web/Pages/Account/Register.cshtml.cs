@@ -11,6 +11,8 @@ public class RegisterModel : PageModel
 
     public RegisterModel(ApiClient api) => _api = api;
 
+    public string ApiBaseUrl => _api.ApiBaseUrl;
+
     [BindProperty]
     public RegisterRequestDto Input { get; set; } = new();
 

@@ -1,48 +1,120 @@
 @page
 @model TravelConnectBD.Web.Pages.Admin.UsersModel
 @{
-    ViewData["Title"] = "Admin Users";
+    ViewData["Title"] = "Admin users";
 }
 
 <div class="section-title">
     <div>
-        <div class="eyebrow">Admin</div>
-        <h2 class="mb-0">All users</h2>
+        <h2 class="mb-1">Users</h2>
+        <div class="text-muted">Change roles and verify tour guides.</div>
     </div>
-    <a class="btn btn-outline-success" asp-page="/Admin/Dashboard">Back to overview</a>
+    <a class="btn btn-outline-success rounded-pill" asp-page="/Admin/Dashboard"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to overview</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-8"><input name="search" value="@Model.Search" class="form-control" placeholder="Search users" /></div>
-    <div class="col-md-4"><button class="btn btn-success w-100">Search</button></div>
-</form>
+@if (Model.PendingGuides > 0 && !Model.PendingOnly)
+{
+    <div class="alert d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: var(--tc-marigold-soft); color: #6a4a00;">
+        <span><i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>@Model.PendingGuides tour @(Model.PendingGuides == 1 ? "guide is" : "guides are") waiting for verification.</span>
+        <a class="btn btn-sm btn-gold rounded-pill px-3" asp-page="/Admin/Users" asp-route-pending="true">Review now</a>
+    </div>
+}
 
-<div class="tc-card p-0 overflow-hidden">
-    <table class="table mb-0 align-middle">
-        <thead>
-            <tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Change role</th></tr>
-        </thead>
-        <tbody>
-        @foreach (var u in Model.Users)
-        {
-            <tr>
-                <td><a asp-page="/Account/Profile" asp-route-id="@u.UserId">@u.FullName</a></td>
-                <td>@u.Email</td>
-                <td><span class="chip">@u.Role</span></td>
-                <td>@(u.IsActive ? "Yes" : "No")</td>
-                <td>
-                    <form method="post" asp-page-handler="ChangeRole" asp-route-userId="@u.UserId" class="d-flex gap-2">
-                        <select name="newRole" class="form-select form-select-sm" style="max-width:160px;">
-                            @foreach (UserRole role in Enum.GetValues<UserRole>())
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <nav class="filter-tabs" aria-label="Filter users">
+        <a asp-page="/Admin/Users" class="@(!Model.PendingOnly ? "active" : "")">Everyone</a>
+        <a asp-page="/Admin/Users" asp-route-pending="true" class="@(Model.PendingOnly ? "active" : "")">Guides to verify</a>
+    </nav>
+    <form method="get" class="d-flex gap-2 flex-grow-1" style="max-width: 460px;" role="search">
+        <label for="userSearch" class="visually-hidden">Search users</label>
+        <input id="userSearch" name="search" value="@Model.Search" class="form-control" placeholder="Search by name or email" />
+        <button class="btn btn-success">Search</button>
+    </form>
+</div>
+
+@if (Model.Users.Count == 0)
+{
+    <div class="tc-card empty-state">
+        <i class="bi bi-person-check" aria-hidden="true"></i>
+        <h4 class="mt-3">@(Model.PendingOnly ? "No guides waiting" : "No users found")</h4>
+        <p class="mb-0">@(Model.PendingOnly ? "Every tour guide has been reviewed." : "Try a different name or email.")</p>
+    </div>
+}
+else
+{
+    <div class="tc-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Name</th><th>Role</th><th>Status</th><th>Guide verification</th><th>Change role</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var u in Model.Users)
+                {
+                    <tr>
+                        <td>
+                            <a class="fw-semibold text-decoration-none" asp-page="/Account/Profile" asp-route-id="@u.UserId">@u.FullName</a>
+                            <div class="small text-muted">@u.Email</div>
+                        </td>
+                        <td><span class="chip @(u.Role == UserRole.Admin ? "chip-clay" : u.Role == UserRole.TourGuide ? "chip-gold" : u.Role == UserRole.Manager ? "chip-blue" : "")">@(u.Role == UserRole.TourGuide ? "Tour guide" : u.Role.ToString())</span></td>
+                        <td>
+                            @if (u.IsActive)
                             {
-                                <option value="@role" selected="@(u.Role == role)">@role</option>
+                                <span class="text-success small fw-semibold"><i class="bi bi-circle-fill me-1" style="font-size:.5rem;" aria-hidden="true"></i>Active</span>
                             }
-                        </select>
-                        <button class="btn btn-sm btn-outline-success">Save</button>
-                    </form>
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
+                            else
+                            {
+                                <span class="text-muted small fw-semibold"><i class="bi bi-circle me-1" style="font-size:.5rem;" aria-hidden="true"></i>Suspended</span>
+                            }
+                        </td>
+                        <td>
+                            @if (u.Role == UserRole.TourGuide && u.TourGuideProfile is not null)
+                            {
+                                var vs = u.TourGuideProfile.VerificationStatus;
+                                <div class="d-flex gap-2 align-items-center flex-wrap">
+                                    <span class="chip @(vs == VerificationStatus.Verified ? "" : vs == VerificationStatus.Rejected ? "chip-clay" : "chip-gold")">
+                                        <i class="bi @(vs == VerificationStatus.Verified ? "bi-patch-check" : vs == VerificationStatus.Rejected ? "bi-x-circle" : "bi-hourglass-split")" aria-hidden="true"></i>@vs
+                                    </span>
+                                    @if (vs != VerificationStatus.Verified)
+                                    {
+                                        <form method="post" asp-page-handler="Verify" asp-route-userId="@u.UserId" asp-route-status="@VerificationStatus.Verified" asp-route-pending="@Model.PendingOnly">
+                                            <button class="btn btn-sm btn-success rounded-pill">Verify</button>
+                                        </form>
+                                    }
+                                    @if (vs != VerificationStatus.Rejected)
+                                    {
+                                        <form method="post" asp-page-handler="Verify" asp-route-userId="@u.UserId" asp-route-status="@VerificationStatus.Rejected" asp-route-pending="@Model.PendingOnly"
+                                              onsubmit="return confirm('Reject this tour guide?');">
+                                            <button class="btn btn-sm btn-outline-secondary rounded-pill">Reject</button>
+                                        </form>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrEmpty(u.TourGuideProfile.Specialization))
+                                {
+                                    <div class="small text-muted mt-1">@u.TourGuideProfile.Experience yrs, @u.TourGuideProfile.Specialization</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Not a guide</span>
+                            }
+                        </td>
+                        <td>
+                            <form method="post" asp-page-handler="ChangeRole" asp-route-userId="@u.UserId" class="d-flex gap-2">
+                                <label for="role-@u.UserId" class="visually-hidden">Role for @u.FullName</label>
+                                <select id="role-@u.UserId" name="newRole" class="form-select form-select-sm" style="max-width:150px;">
+                                    @foreach (UserRole role in Enum.GetValues<UserRole>())
+                                    {
+                                        <option value="@role" selected="@(u.Role == role)">@role</option>
+                                    }
+                                </select>
+                                <button class="btn btn-sm btn-outline-success">Save</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

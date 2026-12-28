@@ -1,0 +1,68 @@
+@page
+@model TravelConnectBD.Web.Pages.Notifications.IndexModel
+@{
+    ViewData["Title"] = "Notifications";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="section-title">
+            <div>
+                <h2 class="mb-1">Notifications</h2>
+                <div class="text-muted">Updates about your tours, groups and posts.</div>
+            </div>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <nav class="filter-tabs" aria-label="Filter notifications">
+                    <a asp-page="/Notifications/Index" class="@(!Model.UnreadOnly ? "active" : "")" aria-current="@(!Model.UnreadOnly ? "page" : null)">All</a>
+                    <a asp-page="/Notifications/Index" asp-route-unread="true" class="@(Model.UnreadOnly ? "active" : "")" aria-current="@(Model.UnreadOnly ? "page" : null)">Unread</a>
+                </nav>
+                @if (Model.UnreadCount > 0)
+                {
+                    <form method="post" asp-page-handler="ReadAll" asp-route-unread="@Model.UnreadOnly">
+                        <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Mark all as read</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="tc-card empty-state">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <h4 class="mt-3">@(Model.UnreadOnly ? "You're all caught up" : "No notifications yet")</h4>
+                <p class="mb-3">Join a group or a guided tour, and updates about it will show up here.</p>
+                <a class="btn btn-success rounded-pill px-4" asp-page="/Tours/Index">Browse guided tours</a>
+            </div>
+        }
+        else
+        {
+            <div class="tc-card overflow-hidden">
+                @foreach (var n in Model.Items)
+                {
+                    var look = TravelConnectBD.Web.Pages.Notifications.IndexModel.Look(n.Type);
+                    <div class="notif @(n.IsRead ? "" : "unread")">
+                        <span class="notif-icon @look.Css"><i class="bi @look.Icon" aria-hidden="true"></i></span>
+                        <div class="flex-grow-1" style="min-width:0;">
+                            <div class="d-flex justify-content-between gap-2">
+                                <strong>@n.Title</strong>
+                                <span class="text-muted small text-nowrap">@TravelConnectBD.Web.Pages.Notifications.IndexModel.Ago(n.CreatedAt)</span>
+                            </div>
+                            <div>@n.Message</div>
+                            <div class="d-flex gap-1 mt-1">
+                                @if (!n.IsRead)
+                                {
+                                    <form method="post" asp-page-handler="Read" asp-route-id="@n.NotificationId" asp-route-unread="@Model.UnreadOnly">
+                                        <button type="submit" class="btn-quiet small"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Mark as read</button>
+                                    </form>
+                                }
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@n.NotificationId" asp-route-unread="@Model.UnreadOnly">
+                                    <button type="submit" class="btn-quiet small"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
