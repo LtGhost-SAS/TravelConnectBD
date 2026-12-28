@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IDiscoveryService, DiscoveryService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IFriendAndChatService, FriendAndChatService>();
 
         return services;
     }

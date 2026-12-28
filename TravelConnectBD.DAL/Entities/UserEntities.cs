@@ -58,6 +58,10 @@ public class User
     public ICollection<AuditLog> AuditLogsPerformed { get; set; } = new List<AuditLog>();
     public ICollection<AuditLog> AuditLogsTargeted { get; set; } = new List<AuditLog>();
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+    public ICollection<Friendship> FriendRequestsSent { get; set; } = new List<Friendship>();
+    public ICollection<Friendship> FriendRequestsReceived { get; set; } = new List<Friendship>();
+    public ICollection<ChatMessage> MessagesSent { get; set; } = new List<ChatMessage>();
+    public ICollection<ChatMessage> MessagesReceived { get; set; } = new List<ChatMessage>();
 }
 
 public class Tourist

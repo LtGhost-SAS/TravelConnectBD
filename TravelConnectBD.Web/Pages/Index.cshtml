@@ -168,7 +168,7 @@
                             @foreach (var img in post.ImagePaths)
                             {
                                 <div class="@(post.ImagePaths.Count == 1 ? "col-12" : "col-md-6")">
-                                    <img src="@MediaUrl.Combine(Model.ApiBaseUrl, img)" style="height: @(post.ImagePaths.Count == 1 ? "340px" : "240px");" alt="Photo shared by @post.AuthorName" loading="lazy" />
+                                    <img src="@MediaUrl.Combine(Model.ApiBaseUrl, img)" style="width: 100%; height: auto; max-height: 750px; object-fit: contain; border-radius: 12px;" alt="Photo shared by @post.AuthorName" loading="lazy" />
                                 </div>
                             }
                         </div>
@@ -219,7 +219,39 @@
                                                 <button type="submit" class="btn-quiet small text-danger">Delete</button>
                                             </form>
                                         }
+                                        <details class="edit-toggle">
+                                            <summary class="btn-quiet small">Reply</summary>
+                                            <form method="post" asp-page-handler="AddComment" asp-route-postId="@post.PostId" class="d-flex gap-2 mt-1">
+                                                <input type="hidden" name="parentCommentId" value="@comment.CommentId" />
+                                                <input type="text" name="commentText" class="form-control form-control-sm" placeholder="Reply to @comment.AuthorName..." required />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Reply</button>
+                                            </form>
+                                        </details>
                                     </div>
+                                    @if (comment.Replies.Count > 0)
+                                    {
+                                        <div class="ms-4 mt-2 ps-2 border-start">
+                                            @foreach (var reply in comment.Replies)
+                                            {
+                                                var myReply = Model.CurrentUserId == reply.UserId;
+                                                <div class="mb-2">
+                                                    <div class="comment-bubble py-2 px-3">
+                                                        <strong class="small">@reply.AuthorName</strong>
+                                                        <div class="small">@reply.CommentText</div>
+                                                    </div>
+                                                    <div class="d-flex gap-2 align-items-center text-muted" style="font-size:0.75rem;">
+                                                        <span>@reply.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")</span>
+                                                        @if (myReply || User.IsInRole("Admin"))
+                                                        {
+                                                            <form method="post" asp-page-handler="DeleteComment" asp-route-commentId="@reply.CommentId">
+                                                                <button type="submit" class="btn-quiet small text-danger p-0" style="font-size:0.75rem;">Delete</button>
+                                                            </form>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
                                 </div>
                             </div>
                         }
@@ -243,3 +275,19 @@
         </div>
     </aside>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const key = 'tc_feed_scroll';
+            const saved = sessionStorage.getItem(key);
+            if (saved !== null) {
+                window.scrollTo(0, parseInt(saved, 10) || 0);
+                sessionStorage.removeItem(key);
+            }
+            document.addEventListener('submit', function () {
+                sessionStorage.setItem(key, String(window.scrollY));
+            });
+        })();
+    </script>
+}

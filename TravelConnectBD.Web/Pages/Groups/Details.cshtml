@@ -118,3 +118,67 @@
         </div>
     }
 </div>
+
+@if (Model.CanChat)
+{
+    <div class="tc-card mt-4 d-flex flex-column" style="height: 440px;">
+        <div class="p-3 border-bottom fw-semibold">
+            <i class="bi bi-chat-left-text me-2"></i>Group Chat
+        </div>
+        <div id="groupChatBox" class="flex-grow-1 p-3 overflow-auto" style="background: #f8f9fa;">
+            @if (Model.ChatMessages.Count == 0)
+            {
+                <div class="text-muted text-center small mt-4">No messages yet. Say hello to the group!</div>
+            }
+            @foreach (var m in Model.ChatMessages)
+            {
+                var mine = m.SenderId == Model.CurrentUserId;
+                <div class="d-flex mb-2 @(mine ? "justify-content-end" : "justify-content-start")">
+                    <div class="px-3 py-2 rounded-3 @(mine ? "bg-success text-white" : "bg-white border")" style="max-width: 75%;">
+                        @if (!mine)
+                        {
+                            <div class="fw-semibold" style="font-size:0.75rem;">@m.SenderName</div>
+                        }
+                        <div>@m.Content</div>
+                        <div class="text-end" style="font-size:0.7rem; opacity:0.7;">@m.SentAt.ToLocalTime().ToString("HH:mm")</div>
+                    </div>
+                </div>
+            }
+        </div>
+        <form method="post" asp-page-handler="SendMessage" asp-route-id="@g.GroupId" class="p-3 border-top d-flex gap-2">
+            <input name="content" class="form-control" placeholder="Write a message to the group..." autocomplete="off" required />
+            <button type="submit" class="btn btn-success px-4">Send</button>
+        </form>
+    </div>
+
+    @section Scripts {
+        <script>
+            const gBox = document.getElementById('groupChatBox');
+            const myId = @(Model.CurrentUserId ?? 0);
+            if (gBox) gBox.scrollTop = gBox.scrollHeight;
+
+            async function pollGroupChat() {
+                try {
+                    const res = await fetch(`?handler=Messages`);
+                    if (!res.ok) return;
+                    const msgs = await res.json();
+                    if (!msgs.length) return;
+                    gBox.innerHTML = msgs.map(m => {
+                        const mine = m.senderId === myId;
+                        const time = new Date(m.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                        const name = !mine ? `<div class="fw-semibold" style="font-size:0.75rem;">${m.senderName.replace(/</g, '&lt;')}</div>` : '';
+                        return `<div class="d-flex mb-2 ${mine ? 'justify-content-end' : 'justify-content-start'}">
+                            <div class="px-3 py-2 rounded-3 ${mine ? 'bg-success text-white' : 'bg-white border'}" style="max-width:75%;">
+                                ${name}
+                                <div>${m.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                                <div class="text-end" style="font-size:0.7rem;opacity:0.7;">${time}</div>
+                            </div>
+                        </div>`;
+                    }).join('');
+                } catch {}
+            }
+
+            setInterval(pollGroupChat, 3000);
+        </script>
+    }
+}

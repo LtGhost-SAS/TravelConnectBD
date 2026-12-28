@@ -16,6 +16,9 @@ public class TravelConnectDbContext : DbContext
     public DbSet<Manager> Managers => Set<Manager>();
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<GroupMessage> GroupMessages => Set<GroupMessage>();
 
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostImage> PostImages => Set<PostImage>();
@@ -95,6 +98,52 @@ public class TravelConnectDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<Friendship>(entity =>
+        {
+            entity.HasIndex(f => new { f.RequesterId, f.AddresseeId }).IsUnique();
+            entity.HasQueryFilter(f => !f.Requester.IsDeleted && !f.Addressee.IsDeleted);
+
+            entity.HasOne(f => f.Requester)
+                  .WithMany(u => u.FriendRequestsSent)
+                  .HasForeignKey(f => f.RequesterId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(f => f.Addressee)
+                  .WithMany(u => u.FriendRequestsReceived)
+                  .HasForeignKey(f => f.AddresseeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasQueryFilter(m => !m.Sender.IsDeleted && !m.Receiver.IsDeleted);
+
+            entity.HasOne(m => m.Sender)
+                  .WithMany(u => u.MessagesSent)
+                  .HasForeignKey(m => m.SenderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.Receiver)
+                  .WithMany(u => u.MessagesReceived)
+                  .HasForeignKey(m => m.ReceiverId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<GroupMessage>(entity =>
+        {
+            entity.HasQueryFilter(m => !m.Sender.IsDeleted && !m.Group.Creator.IsDeleted);
+
+            entity.HasOne(m => m.Group)
+                  .WithMany()
+                  .HasForeignKey(m => m.GroupId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(m => m.Sender)
+                  .WithMany()
+                  .HasForeignKey(m => m.SenderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
         // Social feed
         modelBuilder.Entity<Post>(entity =>
         {
@@ -141,6 +190,11 @@ public class TravelConnectDbContext : DbContext
             entity.HasOne(c => c.User)
                   .WithMany(u => u.Comments)
                   .HasForeignKey(c => c.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(c => c.ParentComment)
+                  .WithMany(c => c.Replies)
+                  .HasForeignKey(c => c.ParentCommentId)
                   .OnDelete(DeleteBehavior.Restrict);
         });
 

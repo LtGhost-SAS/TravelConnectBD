@@ -81,10 +81,10 @@ public class IndexModel : PageModel
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostAddCommentAsync(int postId, string commentText)
+    public async Task<IActionResult> OnPostAddCommentAsync(int postId, string commentText, int? parentCommentId)
     {
         if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
-        await _api.PostAsync<CommentDto>($"api/posts/{postId}/comments", new CreateCommentDto { CommentText = commentText });
+        await _api.PostAsync<CommentDto>($"api/posts/{postId}/comments", new CreateCommentDto { CommentText = commentText, ParentCommentId = parentCommentId });
         return RedirectToPage();
     }
 

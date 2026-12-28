@@ -1,0 +1,84 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.Web.Services;
+
+namespace TravelConnectBD.Web.Pages.Inbox;
+
+[Authorize]
+public class IndexModel : PageModel
+{
+    private readonly ApiClient _api;
+
+    public IndexModel(ApiClient api) => _api = api;
+
+    public List<ConversationSummaryDto> Friends { get; set; } = new();
+    public List<FriendRequestDto> PendingRequests { get; set; } = new();
+    public List<TouristDirectoryDto> Tourists { get; set; } = new();
+    public List<ChatMessageDto> Messages { get; set; } = new();
+    public int? ActiveFriendId { get; set; }
+    public string? ActiveFriendName { get; set; }
+    public string? Search { get; set; }
+    public int CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+
+    public async Task OnGetAsync(int? friendId, string? search)
+    {
+        Search = search;
+        ActiveFriendId = friendId;
+
+        var friendsRes = await _api.GetAsync<List<ConversationSummaryDto>>("api/inbox/conversations");
+        if (friendsRes.Success && friendsRes.Data is not null) Friends = friendsRes.Data;
+
+        var reqRes = await _api.GetAsync<List<FriendRequestDto>>("api/friends/requests");
+        if (reqRes.Success && reqRes.Data is not null) PendingRequests = reqRes.Data;
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var tRes = await _api.GetAsync<List<TouristDirectoryDto>>($"api/friends/tourists?search={Uri.EscapeDataString(search)}");
+            if (tRes.Success && tRes.Data is not null) Tourists = tRes.Data;
+        }
+
+        if (ActiveFriendId.HasValue)
+        {
+            ActiveFriendName = Friends.FirstOrDefault(f => f.FriendUserId == ActiveFriendId.Value)?.FullName;
+            await _api.PostAsync<int>($"api/inbox/messages/{ActiveFriendId.Value}/read", new { });
+            var msgRes = await _api.GetAsync<List<ChatMessageDto>>($"api/inbox/messages/{ActiveFriendId.Value}");
+            if (msgRes.Success && msgRes.Data is not null) Messages = msgRes.Data;
+        }
+    }
+
+    public async Task<IActionResult> OnGetMessagesAsync(int friendId)
+    {
+        var msgRes = await _api.GetAsync<List<ChatMessageDto>>($"api/inbox/messages/{friendId}");
+        if (!msgRes.Success || msgRes.Data is null) return new JsonResult(new List<ChatMessageDto>());
+        await _api.PostAsync<int>($"api/inbox/messages/{friendId}/read", new { });
+        return new JsonResult(msgRes.Data);
+    }
+
+    public async Task<IActionResult> OnPostSendRequestAsync(int targetUserId, string? search)
+    {
+        var res = await _api.PostAsync<bool>($"api/friends/requests/{targetUserId}", new { });
+        TempData["StatusMessage"] = res.Message;
+        return RedirectToPage(new { search });
+    }
+
+    public async Task<IActionResult> OnPostRespondAsync(int friendshipId, bool accept)
+    {
+        var res = await _api.PostAsync<bool>($"api/friends/requests/{friendshipId}/respond?accept={accept.ToString().ToLower()}", new { });
+        TempData["StatusMessage"] = res.Message;
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostSendMessageAsync(int friendId, string content)
+    {
+        var res = await _api.PostAsync<ChatMessageDto>("api/inbox/messages", new SendMessageDto
+        {
+            ReceiverId = friendId,
+            Content = content
+        });
+        if (!res.Success) TempData["StatusMessage"] = res.Message;
+        return RedirectToPage(new { friendId });
+    }
+}

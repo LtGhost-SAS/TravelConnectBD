@@ -60,6 +60,10 @@ public class Comment
     public int UserId { get; set; }
     public User User { get; set; } = null!;
 
+    public int? ParentCommentId { get; set; }
+    public Comment? ParentComment { get; set; }
+    public ICollection<Comment> Replies { get; set; } = new List<Comment>();
+
     [Required, MaxLength(2000)]
     public string CommentText { get; set; } = string.Empty;
 

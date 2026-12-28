@@ -24,11 +24,13 @@ public class CommentDto
     public int CommentId { get; set; }
     public int PostId { get; set; }
     public int UserId { get; set; }
+    public int? ParentCommentId { get; set; }
     public string AuthorName { get; set; } = string.Empty;
     public string? AuthorProfilePicture { get; set; }
     public string CommentText { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    public List<CommentDto> Replies { get; set; } = new();
 }
 
 public class CreatePostDto
@@ -45,6 +47,7 @@ public class UpdatePostDto
 public class CreateCommentDto
 {
     public string CommentText { get; set; } = string.Empty;
+    public int? ParentCommentId { get; set; }
 }
 
 public class LikeToggleResultDto

@@ -25,7 +25,7 @@
                 {
                     <div class="avatar avatar-lg d-flex align-items-center justify-content-center bg-white shadow"><i class="bi bi-person fs-2"></i></div>
                 }
-                <div class="pt-5">
+                <div class="pt-5 flex-grow-1">
                     <h2 class="mb-1">@Model.Profile.FullName</h2>
                     <span class="chip">@Model.Profile.Role</span>
                     @if (Model.Profile.TourGuideProfile is not null)
@@ -34,6 +34,17 @@
                     }
                     <div class="text-muted mt-1">@Model.Profile.Email @(string.IsNullOrEmpty(Model.Profile.CurrentLocation) ? "" : "· " + Model.Profile.CurrentLocation)</div>
                 </div>
+                @if (Model.IsOwnProfile)
+                {
+                    <div class="d-flex gap-2 ms-auto">
+                        <button type="button" class="btn btn-success btn-sm rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#editProfilePanel" aria-expanded="false" aria-controls="editProfilePanel">
+                            <i class="bi bi-pencil me-1"></i>Edit profile
+                        </button>
+                        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#updateProfilePanel" aria-expanded="false" aria-controls="updateProfilePanel">
+                            <i class="bi bi-camera me-1"></i>Update profile
+                        </button>
+                    </div>
+                }
             </div>
             @if (!string.IsNullOrEmpty(Model.Profile.Bio))
             {
@@ -55,67 +66,72 @@
 
     @if (Model.IsOwnProfile)
     {
-        <div class="row g-4 mb-4">
-            <div class="col-lg-7">
-                <div class="tc-card p-4">
-                    <h4>Edit profile</h4>
-                    <form method="post" asp-page-handler="Update">
+        <div class="collapse mb-4" id="editProfilePanel">
+            <div class="tc-card p-4">
+                <h4>Edit profile</h4>
+                <form method="post" asp-page-handler="Update">
+                    <div class="mb-2">
+                        <label asp-for="UpdateInput.FullName" class="form-label">Full name</label>
+                        <input asp-for="UpdateInput.FullName" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label asp-for="UpdateInput.PhoneNumber" class="form-label">Phone</label>
+                        <input asp-for="UpdateInput.PhoneNumber" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label asp-for="UpdateInput.CurrentLocation" class="form-label">Current location</label>
+                        <input asp-for="UpdateInput.CurrentLocation" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label asp-for="UpdateInput.Bio" class="form-label">Bio</label>
+                        <textarea asp-for="UpdateInput.Bio" class="form-control" rows="2"></textarea>
+                    </div>
+                    @if (Model.Profile.Role == UserRole.TourGuide)
+                    {
                         <div class="mb-2">
-                            <label asp-for="UpdateInput.FullName" class="form-label">Full name</label>
-                            <input asp-for="UpdateInput.FullName" class="form-control" required />
+                            <label asp-for="UpdateInput.Experience" class="form-label">Experience (years)</label>
+                            <input asp-for="UpdateInput.Experience" class="form-control" type="number" min="0" />
                         </div>
                         <div class="mb-2">
-                            <label asp-for="UpdateInput.PhoneNumber" class="form-label">Phone</label>
-                            <input asp-for="UpdateInput.PhoneNumber" class="form-control" />
+                            <label asp-for="UpdateInput.Specialization" class="form-label">Specialization</label>
+                            <input asp-for="UpdateInput.Specialization" class="form-control" />
                         </div>
                         <div class="mb-2">
-                            <label asp-for="UpdateInput.CurrentLocation" class="form-label">Current location</label>
-                            <input asp-for="UpdateInput.CurrentLocation" class="form-control" />
+                            <label asp-for="UpdateInput.ProfessionalDescription" class="form-label">Professional description</label>
+                            <textarea asp-for="UpdateInput.ProfessionalDescription" class="form-control" rows="2"></textarea>
                         </div>
-                        <div class="mb-2">
-                            <label asp-for="UpdateInput.Bio" class="form-label">Bio</label>
-                            <textarea asp-for="UpdateInput.Bio" class="form-control" rows="2"></textarea>
-                        </div>
-                        @if (Model.Profile.Role == UserRole.TourGuide)
-                        {
-                            <div class="mb-2">
-                                <label asp-for="UpdateInput.Experience" class="form-label">Experience (years)</label>
-                                <input asp-for="UpdateInput.Experience" class="form-control" type="number" min="0" />
-                            </div>
-                            <div class="mb-2">
-                                <label asp-for="UpdateInput.Specialization" class="form-label">Specialization</label>
-                                <input asp-for="UpdateInput.Specialization" class="form-control" />
-                            </div>
-                            <div class="mb-2">
-                                <label asp-for="UpdateInput.ProfessionalDescription" class="form-label">Professional description</label>
-                                <textarea asp-for="UpdateInput.ProfessionalDescription" class="form-control" rows="2"></textarea>
-                            </div>
-                        }
-                        <button type="submit" class="btn btn-success mt-2">Save changes</button>
-                    </form>
-                </div>
+                    }
+                    <button type="submit" class="btn btn-success mt-2">Save changes</button>
+                </form>
             </div>
-            <div class="col-lg-5">
-                <div class="tc-card p-4 mb-3">
-                    <h5>Photos</h5>
-                    <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data" class="mb-3">
-                        <input type="hidden" name="kind" value="profile" />
-                        <label class="form-label">Profile picture</label>
-                        <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
-                        <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
-                    </form>
-                    <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data">
-                        <input type="hidden" name="kind" value="cover" />
-                        <label class="form-label">Cover picture</label>
-                        <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
-                        <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
-                    </form>
+        </div>
+
+        <div class="collapse mb-4" id="updateProfilePanel">
+            <div class="row g-4">
+                <div class="col-md-7">
+                    <div class="tc-card p-4">
+                        <h5>Update photos</h5>
+                        <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data" class="mb-3">
+                            <input type="hidden" name="kind" value="profile" />
+                            <label class="form-label">Profile picture</label>
+                            <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
+                            <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
+                        </form>
+                        <form method="post" asp-page-handler="UploadPicture" enctype="multipart/form-data">
+                            <input type="hidden" name="kind" value="cover" />
+                            <label class="form-label">Cover picture</label>
+                            <input type="file" name="file" accept="image/*" class="form-control mb-2" required />
+                            <button type="submit" class="btn btn-outline-success btn-sm">Upload</button>
+                        </form>
+                    </div>
                 </div>
-                <div class="tc-card p-4 border-danger">
-                    <h6 class="text-danger">Danger zone</h6>
-                    <form method="post" asp-page-handler="DeleteAccount" onsubmit="return confirm('Delete your account permanently?');">
-                        <button type="submit" class="btn btn-danger btn-sm">Delete my account</button>
-                    </form>
+                <div class="col-md-5">
+                    <div class="tc-card p-4 border-danger">
+                        <h6 class="text-danger">Danger zone</h6>
+                        <form method="post" asp-page-handler="DeleteAccount" onsubmit="return confirm('Delete your account permanently?');">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete my account</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -128,9 +144,65 @@
     }
     @foreach (var post in Model.Posts)
     {
-        <div class="tc-card p-4 mb-3">
-            <div class="text-muted small mb-2">@post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</div>
-            <p class="mb-0">@post.Caption</p>
-        </div>
+        <article class="tc-card post-card mb-4 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-semibold">@post.AuthorName</div>
+                <div class="text-muted small">
+                    @post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy, h:mm tt")
+                    @if (post.UpdatedAt.HasValue)
+                    {
+                        <span class="edited">(edited)</span>
+                    }
+                </div>
+            </div>
+            <p class="fs-5 mb-3" style="white-space: pre-line;">@post.Caption</p>
+            @if (post.ImagePaths.Count > 0)
+            {
+                <div class="row g-2 media-grid mb-3">
+                    @foreach (var img in post.ImagePaths)
+                    {
+                        <div class="@(post.ImagePaths.Count == 1 ? "col-12" : "col-md-6")">
+                            <img src="@MediaUrl.Combine(Model.ApiBaseUrl, img)" style="width: 100%; height: auto; max-height: 750px; object-fit: contain; border-radius: 12px;" alt="Post photo" loading="lazy" />
+                        </div>
+                    }
+                </div>
+            }
+            <div class="post-actions mb-2">
+                <form method="post" asp-page="/Index" asp-page-handler="ToggleLike" asp-route-postId="@post.PostId" class="d-inline">
+                    <button type="submit" class="btn-quiet btn-like @(post.IsLikedByCurrentUser ? "is-liked" : "")">
+                        <i class="bi bi-heart@(post.IsLikedByCurrentUser ? "-fill" : "")"></i> @post.LikesCount @(post.LikesCount == 1 ? "like" : "likes")
+                    </button>
+                </form>
+                <span class="text-muted small ms-2"><i class="bi bi-chat me-1"></i>@post.CommentsCount @(post.CommentsCount == 1 ? "comment" : "comments")</span>
+            </div>
+            <div class="mt-2">
+                @foreach (var comment in post.Comments)
+                {
+                    <div class="comment mb-2">
+                        <div class="comment-bubble">
+                            <strong>@comment.AuthorName</strong>
+                            <div>@comment.CommentText</div>
+                        </div>
+                        <div class="small text-muted mt-1">@comment.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")</div>
+                        @if (comment.Replies.Count > 0)
+                        {
+                            <div class="ms-4 mt-2 ps-2 border-start">
+                                @foreach (var reply in comment.Replies)
+                                {
+                                    <div class="comment-bubble py-2 px-3 mb-1">
+                                        <strong class="small">@reply.AuthorName</strong>
+                                        <div class="small">@reply.CommentText</div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                <form method="post" asp-page="/Index" asp-page-handler="AddComment" asp-route-postId="@post.PostId" class="d-flex gap-2 mt-2">
+                    <input type="text" name="commentText" class="form-control form-control-sm" placeholder="Write a comment..." required />
+                    <button type="submit" class="btn btn-sm btn-outline-success">Send</button>
+                </form>
+            </div>
+        </article>
     }
 }

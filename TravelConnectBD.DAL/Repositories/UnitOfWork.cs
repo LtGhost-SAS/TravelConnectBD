@@ -17,6 +17,9 @@ public class UnitOfWork : IUnitOfWork
         Managers = new Repository<Manager>(context);
         Admins = new Repository<Admin>(context);
         Notifications = new Repository<Notification>(context);
+        Friendships = new Repository<Friendship>(context);
+        ChatMessages = new Repository<ChatMessage>(context);
+        GroupMessages = new Repository<GroupMessage>(context);
         Posts = new Repository<Post>(context);
         PostImages = new Repository<PostImage>(context);
         Likes = new Repository<Like>(context);
@@ -37,6 +40,9 @@ public class UnitOfWork : IUnitOfWork
     public IRepository<Manager> Managers { get; }
     public IRepository<Admin> Admins { get; }
     public IRepository<Notification> Notifications { get; }
+    public IRepository<Friendship> Friendships { get; }
+    public IRepository<ChatMessage> ChatMessages { get; }
+    public IRepository<GroupMessage> GroupMessages { get; }
     public IRepository<Post> Posts { get; }
     public IRepository<PostImage> PostImages { get; }
     public IRepository<Like> Likes { get; }

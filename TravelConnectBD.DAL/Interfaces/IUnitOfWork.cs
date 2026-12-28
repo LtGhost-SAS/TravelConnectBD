@@ -10,6 +10,9 @@ public interface IUnitOfWork : IDisposable
     IRepository<Manager> Managers { get; }
     IRepository<Admin> Admins { get; }
     IRepository<Notification> Notifications { get; }
+    IRepository<Friendship> Friendships { get; }
+    IRepository<ChatMessage> ChatMessages { get; }
+    IRepository<GroupMessage> GroupMessages { get; }
     IRepository<Post> Posts { get; }
     IRepository<PostImage> PostImages { get; }
     IRepository<Like> Likes { get; }

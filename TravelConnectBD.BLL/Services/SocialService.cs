@@ -224,6 +224,7 @@ public class SocialService : ISocialService
         {
             PostId = postId,
             UserId = userId,
+            ParentCommentId = request.ParentCommentId,
             CommentText = request.CommentText.Trim(),
             CreatedAt = DateTime.UtcNow
         };
@@ -238,6 +239,7 @@ public class SocialService : ISocialService
             CommentId = comment.CommentId,
             PostId = comment.PostId,
             UserId = comment.UserId,
+            ParentCommentId = comment.ParentCommentId,
             AuthorName = user?.FullName ?? "Traveler",
             AuthorProfilePicture = user?.ProfilePicture,
             CommentText = comment.CommentText,
@@ -350,17 +352,34 @@ public class SocialService : ISocialService
         CreatedAt = post.CreatedAt,
         UpdatedAt = post.UpdatedAt,
         Comments = post.Comments
+            .Where(c => c.ParentCommentId == null)
             .OrderBy(c => c.CreatedAt)
             .Select(c => new CommentDto
             {
                 CommentId = c.CommentId,
                 PostId = c.PostId,
                 UserId = c.UserId,
+                ParentCommentId = null,
                 AuthorName = c.User?.FullName ?? "Deleted User",
                 AuthorProfilePicture = c.User?.ProfilePicture,
                 CommentText = c.CommentText,
                 CreatedAt = c.CreatedAt,
-                UpdatedAt = c.UpdatedAt
+                UpdatedAt = c.UpdatedAt,
+                Replies = post.Comments
+                    .Where(r => r.ParentCommentId == c.CommentId)
+                    .OrderBy(r => r.CreatedAt)
+                    .Select(r => new CommentDto
+                    {
+                        CommentId = r.CommentId,
+                        PostId = r.PostId,
+                        UserId = r.UserId,
+                        ParentCommentId = r.ParentCommentId,
+                        AuthorName = r.User?.FullName ?? "Deleted User",
+                        AuthorProfilePicture = r.User?.ProfilePicture,
+                        CommentText = r.CommentText,
+                        CreatedAt = r.CreatedAt,
+                        UpdatedAt = r.UpdatedAt
+                    }).ToList()
             }).ToList()
     };
 }

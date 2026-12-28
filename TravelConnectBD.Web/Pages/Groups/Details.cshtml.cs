@@ -14,8 +14,10 @@ public class DetailsModel : PageModel
 
     public GroupDto? Group { get; set; }
     public List<DestinationDto> Destinations { get; set; } = new();
+    public List<GroupMessageDto> ChatMessages { get; set; } = new();
     public int? CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     public bool IsOwner => Group is not null && CurrentUserId == Group.CreatorId;
+    public bool CanChat => User.Identity?.IsAuthenticated == true && Group is not null && (IsOwner || Group.CurrentUserStatus == TravelConnectBD.DAL.Enums.GroupMemberStatus.Approved);
 
     [BindProperty]
     public CreateGroupDto EditInput { get; set; } = new();
@@ -43,7 +45,27 @@ public class DetailsModel : PageModel
             PrivacyType = Group.PrivacyType,
             CoverImage = Group.CoverImage
         };
+        if (CanChat)
+        {
+            var chatRes = await _api.GetAsync<List<GroupMessageDto>>($"api/groups/{id}/messages");
+            if (chatRes.Success && chatRes.Data is not null) ChatMessages = chatRes.Data;
+        }
         return Page();
+    }
+
+    public async Task<IActionResult> OnGetMessagesAsync(int id)
+    {
+        var chatRes = await _api.GetAsync<List<GroupMessageDto>>($"api/groups/{id}/messages");
+        if (!chatRes.Success || chatRes.Data is null) return new JsonResult(new List<GroupMessageDto>());
+        return new JsonResult(chatRes.Data);
+    }
+
+    public async Task<IActionResult> OnPostSendMessageAsync(int id, string content)
+    {
+        if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
+        var res = await _api.PostAsync<GroupMessageDto>($"api/groups/{id}/messages", new SendGroupMessageDto { Content = content });
+        if (!res.Success) TempData["StatusMessage"] = res.Message;
+        return RedirectToPage(new { id });
     }
 
     public async Task<IActionResult> OnPostJoinAsync(int id)
