@@ -311,8 +311,24 @@ public class FriendAndChatService : IFriendAndChatService
             SentAt = DateTime.UtcNow
         };
 
+        // One notification per unread conversation, not one per message.
+        var alreadyUnread = await _unitOfWork.ChatMessages.Query()
+            .AnyAsync(m => m.SenderId == currentUserId && m.ReceiverId == request.ReceiverId && !m.IsRead, cancellationToken);
+
         await _unitOfWork.ChatMessages.AddAsync(msg, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (!alreadyUnread)
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+            {
+                UserId = request.ReceiverId,
+                Title = "New message",
+                Message = $"{sender.FullName} sent you a message.",
+                Type = NotificationType.Social,
+                ReferenceId = currentUserId
+            }, cancellationToken);
+        }
 
         var dto = new ChatMessageDto
         {
