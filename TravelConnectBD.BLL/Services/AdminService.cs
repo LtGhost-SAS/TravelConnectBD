@@ -15,18 +15,41 @@ public class AdminService : IAdminService
     private readonly IMapper _mapper;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly IAuditLogService _auditLogService;
+    private readonly INotificationService _notificationService;
 
     public AdminService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         IPasswordHasher<User> passwordHasher,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _passwordHasher = passwordHasher;
         _auditLogService = auditLogService;
+        _notificationService = notificationService;
     }
+
+    // Notifications are best-effort: a failure here must never undo the action itself.
+    private async Task NotifyAsync(int userId, string title, string message, NotificationType type, int? referenceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+            {
+                UserId = userId,
+                Title = title,
+                Message = message,
+                Type = type,
+                ReferenceId = referenceId
+            }, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
 
     public async Task<ServiceResult<List<UserSummaryDto>>> GetUsersAsync(
         int actingUserId,
@@ -158,6 +181,7 @@ public class AdminService : IAdminService
         user.CurrentLocation = request.CurrentLocation?.Trim();
         user.IsActive = request.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
+        var verificationChanged = false;
 
         if (user.Role == UserRole.TourGuide && user.TourGuideProfile is not null)
         {
@@ -171,6 +195,7 @@ public class AdminService : IAdminService
             }
             if (request.VerificationStatus.HasValue)
             {
+                verificationChanged = user.TourGuideProfile.VerificationStatus != request.VerificationStatus.Value;
                 user.TourGuideProfile.VerificationStatus = request.VerificationStatus.Value;
             }
         }
@@ -184,6 +209,21 @@ public class AdminService : IAdminService
             user.UserId,
             $"Updated {user.Role} account ({user.Email})",
             cancellationToken);
+
+        if (verificationChanged && user.TourGuideProfile is not null)
+        {
+            var status = user.TourGuideProfile.VerificationStatus;
+            if (status == VerificationStatus.Verified)
+            {
+                await NotifyAsync(user.UserId, "You're a verified guide",
+                    "Your tour guide profile has been verified. Travellers will now see the verified badge.", NotificationType.System, user.UserId, cancellationToken);
+            }
+            else if (status == VerificationStatus.Rejected)
+            {
+                await NotifyAsync(user.UserId, "Guide verification not approved",
+                    "Your tour guide profile was not approved. Update your experience and specialisation, then contact support.", NotificationType.System, user.UserId, cancellationToken);
+            }
+        }
 
         return ServiceResult<UserSummaryDto>.Ok(_mapper.Map<UserSummaryDto>(user), "User updated.");
     }
