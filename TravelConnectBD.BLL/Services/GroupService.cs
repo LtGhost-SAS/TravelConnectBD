@@ -10,10 +10,31 @@ namespace TravelConnectBD.BLL.Services;
 public class GroupService : IGroupService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
 
-    public GroupService(IUnitOfWork unitOfWork)
+    public GroupService(IUnitOfWork unitOfWork, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
+    }
+
+    // Notifications are best-effort: a failure here must never undo the action itself.
+    private async Task NotifyAsync(int userId, string title, string message, NotificationType type, int? referenceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+            {
+                UserId = userId,
+                Title = title,
+                Message = message,
+                Type = type,
+                ReferenceId = referenceId
+            }, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     public async Task<ServiceResult<List<GroupDto>>> SearchGroupsAsync(
@@ -225,6 +246,14 @@ public class GroupService : IGroupService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (group.CreatorId != userId)
+        {
+            var requester = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+            await NotifyAsync(group.CreatorId, "New join request",
+                $"{requester?.FullName ?? "Someone"} wants to join {group.GroupName}.", NotificationType.Group, groupId, cancellationToken);
+        }
+
         return ServiceResult<bool>.Ok(true, "Join request submitted.");
     }
 
@@ -272,6 +301,12 @@ public class GroupService : IGroupService
 
         _unitOfWork.GroupMembers.Update(membership);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await NotifyAsync(memberUserId,
+            approve ? "Join request approved" : "Join request declined",
+            approve ? $"You're now a member of {group.GroupName}. Say hello in the group chat."
+                    : $"Your request to join {group.GroupName} was declined.",
+            NotificationType.Group, groupId, cancellationToken);
 
         return ServiceResult<bool>.Ok(true, approve ? "Member approved." : "Request rejected.");
     }
