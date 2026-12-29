@@ -10,10 +10,31 @@ namespace TravelConnectBD.BLL.Services;
 public class SocialService : ISocialService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
 
-    public SocialService(IUnitOfWork unitOfWork)
+    public SocialService(IUnitOfWork unitOfWork, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
+    }
+
+    // Notifications are best-effort: a failure here must never undo the action itself.
+    private async Task NotifyAsync(int userId, string title, string message, NotificationType type, int? referenceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+            {
+                UserId = userId,
+                Title = title,
+                Message = message,
+                Type = type,
+                ReferenceId = referenceId
+            }, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     public async Task<ServiceResult<List<PostDto>>> GetFeedAsync(
@@ -164,8 +185,8 @@ public class SocialService : ISocialService
         int userId,
         CancellationToken cancellationToken = default)
     {
-        var postExists = await _unitOfWork.Posts.AnyAsync(p => p.PostId == postId, cancellationToken);
-        if (!postExists)
+        var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
+        if (post is null)
         {
             return ServiceResult<LikeToggleResultDto>.Fail("Post not found.", 404);
         }
@@ -196,6 +217,13 @@ public class SocialService : ISocialService
         var totalLikes = await _unitOfWork.Likes.Query()
             .CountAsync(l => l.PostId == postId, cancellationToken);
 
+        if (isLiked && post.UserId != userId)
+        {
+            var liker = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+            await NotifyAsync(post.UserId, "New like on your post",
+                $"{liker?.FullName ?? "Someone"} liked your post.", NotificationType.Social, postId, cancellationToken);
+        }
+
         return ServiceResult<LikeToggleResultDto>.Ok(new LikeToggleResultDto
         {
             IsLiked = isLiked,
@@ -214,10 +242,20 @@ public class SocialService : ISocialService
             return ServiceResult<CommentDto>.Fail("Comment text is required.", 400);
         }
 
-        var postExists = await _unitOfWork.Posts.AnyAsync(p => p.PostId == postId, cancellationToken);
-        if (!postExists)
+        var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
+        if (post is null)
         {
             return ServiceResult<CommentDto>.Fail("Post not found.", 404);
+        }
+
+        Comment? parent = null;
+        if (request.ParentCommentId.HasValue)
+        {
+            parent = await _unitOfWork.Comments.GetByIdAsync(request.ParentCommentId.Value, cancellationToken);
+            if (parent is null || parent.PostId != postId)
+            {
+                return ServiceResult<CommentDto>.Fail("The comment you are replying to was not found.", 404);
+            }
         }
 
         var comment = new Comment
@@ -233,6 +271,18 @@ public class SocialService : ISocialService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         var user = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+        var authorName = user?.FullName ?? "Someone";
+
+        if (parent is not null && parent.UserId != userId)
+        {
+            await NotifyAsync(parent.UserId, "New reply to your comment",
+                $"{authorName} replied: \"{Shorten(comment.CommentText)}\"", NotificationType.Social, postId, cancellationToken);
+        }
+        if (post.UserId != userId && post.UserId != parent?.UserId)
+        {
+            await NotifyAsync(post.UserId, "New comment on your post",
+                $"{authorName} commented: \"{Shorten(comment.CommentText)}\"", NotificationType.Social, postId, cancellationToken);
+        }
 
         return ServiceResult<CommentDto>.Ok(new CommentDto
         {
@@ -382,4 +432,6 @@ public class SocialService : ISocialService
                     }).ToList()
             }).ToList()
     };
+
+    private static string Shorten(string text) => text.Length <= 60 ? text : text[..57] + "...";
 }
