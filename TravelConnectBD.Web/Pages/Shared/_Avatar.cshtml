@@ -1,0 +1,12 @@
+@model (string? Picture, string Name, string ApiBaseUrl, string Size)
+@{
+    var initial = string.IsNullOrWhiteSpace(Model.Name) ? "?" : Model.Name.Trim()[..1].ToUpper();
+}
+@if (!string.IsNullOrEmpty(Model.Picture))
+{
+    <img class="avatar @Model.Size" src="@MediaUrl.Combine(Model.ApiBaseUrl, Model.Picture)" alt="" />
+}
+else
+{
+    <span class="avatar @Model.Size d-inline-flex align-items-center justify-content-center fw-semibold" style="--h: @MediaUrl.Hue(Model.Name)" aria-hidden="true">@initial</span>
+}
