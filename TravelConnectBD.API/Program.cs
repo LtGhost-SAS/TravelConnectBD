@@ -8,6 +8,10 @@ using TravelConnectBD.DAL.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Real passwords and keys live in appsettings.Local.json, which git ignores.
+// Copy appsettings.Local.example.json to appsettings.Local.json and fill it in.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 // Add services to the container.
 builder.Services.AddDbContext<TravelConnectDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -15,8 +19,12 @@ builder.Services.AddDbContext<TravelConnectDbContext>(options =>
 builder.Services.AddApplicationServices();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 
-var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("Jwt:Key is missing.");
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.StartsWith("SET_IN_", StringComparison.Ordinal) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key is not set. Copy TravelConnectBD.API/appsettings.Local.example.json to appsettings.Local.json and put a random key of at least 32 characters in it.");
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -39,6 +47,8 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+await AdminSeeder.SeedFirstAdminAsync(app.Services, app.Configuration, app.Logger);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
