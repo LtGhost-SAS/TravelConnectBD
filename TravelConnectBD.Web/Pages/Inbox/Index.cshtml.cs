@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.Web.Models;
 using TravelConnectBD.Web.Services;
 
 namespace TravelConnectBD.Web.Pages.Inbox;
@@ -14,10 +15,18 @@ public class IndexModel : PageModel
 
     public IndexModel(ApiClient api) => _api = api;
 
+    public string ApiBaseUrl => _api.ApiBaseUrl;
+
     public List<ConversationSummaryDto> Friends { get; set; } = new();
     public List<FriendRequestDto> PendingRequests { get; set; } = new();
     public List<TouristDirectoryDto> Tourists { get; set; } = new();
     public List<ChatMessageDto> Messages { get; set; } = new();
+    public ConversationSummaryDto? ActiveFriend => ActiveFriendId.HasValue ? Friends.FirstOrDefault(f => f.FriendUserId == ActiveFriendId.Value) : null;
+
+    public List<ChatLine> Lines => Messages
+        .OrderBy(m => m.SentAt)
+        .Select(m => new ChatLine(m.MessageId, m.SenderId, m.SenderName, m.Content, ChatLine.FormatTime(m.SentAt), m.SenderId == CurrentUserId))
+        .ToList();
     public int? ActiveFriendId { get; set; }
     public string? ActiveFriendName { get; set; }
     public string? Search { get; set; }
@@ -52,9 +61,18 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnGetMessagesAsync(int friendId)
     {
         var msgRes = await _api.GetAsync<List<ChatMessageDto>>($"api/inbox/messages/{friendId}");
-        if (!msgRes.Success || msgRes.Data is null) return new JsonResult(new List<ChatMessageDto>());
+        if (!msgRes.Success || msgRes.Data is null) return new JsonResult(new List<ChatLine>());
         await _api.PostAsync<int>($"api/inbox/messages/{friendId}/read", new { });
-        return new JsonResult(msgRes.Data);
+        Messages = msgRes.Data;
+        return new JsonResult(Lines);
+    }
+
+    // Used by chat.js so sending a message doesn't reload the page.
+    public async Task<IActionResult> OnPostSendMessageAjaxAsync(int friendId, string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return new JsonResult(new { ok = false, error = "Write a message first." });
+        var res = await _api.PostAsync<ChatMessageDto>("api/inbox/messages", new SendMessageDto { ReceiverId = friendId, Content = content });
+        return new JsonResult(new { ok = res.Success, error = res.Success ? null : res.Message });
     }
 
     public async Task<IActionResult> OnPostSendRequestAsync(int targetUserId, string? search)
