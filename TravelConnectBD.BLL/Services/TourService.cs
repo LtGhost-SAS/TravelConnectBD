@@ -10,11 +10,33 @@ namespace TravelConnectBD.BLL.Services;
 public class TourService : ITourService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
 
-    public TourService(IUnitOfWork unitOfWork)
+    public TourService(IUnitOfWork unitOfWork, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
     }
+
+    // Notifications are best-effort: a failure here must never undo the action itself.
+    private async Task NotifyAsync(int userId, string title, string message, NotificationType type, int? referenceId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+            {
+                UserId = userId,
+                Title = title,
+                Message = message,
+                Type = type,
+                ReferenceId = referenceId
+            }, cancellationToken);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
 
     public async Task<ServiceResult<List<TourDto>>> SearchToursAsync(
         string? query,
@@ -213,6 +235,7 @@ public class TourService : ITourService
     {
         var tour = await _unitOfWork.Tours.Query()
             .Include(t => t.TourGuide)
+            .Include(t => t.Participants)
             .FirstOrDefaultAsync(t => t.TourId == tourId, cancellationToken);
 
         if (tour is null)
@@ -225,9 +248,24 @@ public class TourService : ITourService
             return ServiceResult<bool>.Fail("You can only cancel your own tours.", 403);
         }
 
+        var alreadyCancelled = tour.Status == TourStatus.Cancelled;
         tour.Status = TourStatus.Cancelled;
         _unitOfWork.Tours.Update(tour);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (!alreadyCancelled)
+        {
+            var affected = tour.Participants
+                .Where(p => p.Status is TourParticipantStatus.Approved or TourParticipantStatus.Pending)
+                .Select(p => p.UserId)
+                .Distinct()
+                .ToList();
+            foreach (var participantId in affected)
+            {
+                await NotifyAsync(participantId, "Tour cancelled",
+                    $"{tour.Title} on {tour.TourDate:MMM dd} has been cancelled by the organiser.", NotificationType.Tour, tourId, cancellationToken);
+            }
+        }
 
         return ServiceResult<bool>.Ok(true, "Tour cancelled.");
     }
@@ -264,6 +302,7 @@ public class TourService : ITourService
         CancellationToken cancellationToken = default)
     {
         var tour = await _unitOfWork.Tours.Query()
+            .Include(t => t.TourGuide)
             .Include(t => t.Participants)
             .FirstOrDefaultAsync(t => t.TourId == tourId, cancellationToken);
 
@@ -308,6 +347,14 @@ public class TourService : ITourService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (tour.TourGuide is not null && tour.TourGuide.UserId != userId)
+        {
+            var tourist = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+            await NotifyAsync(tour.TourGuide.UserId, "New booking request",
+                $"{tourist?.FullName ?? "A traveller"} wants to join {tour.Title}.", NotificationType.Booking, tourId, cancellationToken);
+        }
+
         return ServiceResult<bool>.Ok(true, "Tour participation request submitted.");
     }
 
@@ -378,6 +425,12 @@ public class TourService : ITourService
 
         _unitOfWork.TourParticipants.Update(participant);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await NotifyAsync(participantUserId,
+            approve ? "Booking confirmed" : "Booking declined",
+            approve ? $"You're on the list for {tour.Title} on {tour.TourDate:MMM dd}."
+                    : $"Your request to join {tour.Title} was declined by the guide.",
+            NotificationType.Booking, tourId, cancellationToken);
 
         return ServiceResult<bool>.Ok(true, approve ? "Participant approved." : "Participant rejected.");
     }
