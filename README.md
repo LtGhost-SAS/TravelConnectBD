@@ -49,8 +49,16 @@ TravelConnectBD/
    cd TravelConnectBD
    ```
 
-2. **Configure the database connection**
-   Update the connection string and JWT settings in `TravelConnectBD.API/appsettings.json` (or `appsettings.Development.json`).
+2. **Add your local secrets**
+   Passwords and keys are not stored in git. Copy the example file and fill it in:
+   ```bash
+   cp TravelConnectBD.API/appsettings.Local.example.json TravelConnectBD.API/appsettings.Local.json
+   ```
+   - `ConnectionStrings:DefaultConnection`: your SQL Server password
+   - `Jwt:Key`: any random string of at least 32 characters
+   - `SeedAdmin`: the first Admin account. It is created on the first start if no admin exists, then ignored.
+
+   `appsettings.Local.json` is in `.gitignore`, so it stays on your computer.
 
 3. **Apply database migrations**
    ```bash
