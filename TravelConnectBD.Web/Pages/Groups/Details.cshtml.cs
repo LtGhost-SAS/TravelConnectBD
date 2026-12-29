@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.Web.Models;
 using TravelConnectBD.Web.Services;
 
 namespace TravelConnectBD.Web.Pages.Groups;
@@ -15,6 +16,11 @@ public class DetailsModel : PageModel
     public GroupDto? Group { get; set; }
     public List<DestinationDto> Destinations { get; set; } = new();
     public List<GroupMessageDto> ChatMessages { get; set; } = new();
+
+    public List<ChatLine> ChatLines => ChatMessages
+        .OrderBy(m => m.SentAt)
+        .Select(m => new ChatLine(m.GroupMessageId, m.SenderId, m.SenderName, m.Content, ChatLine.FormatTime(m.SentAt), m.SenderId == CurrentUserId))
+        .ToList();
     public int? CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     public bool IsOwner => Group is not null && CurrentUserId == Group.CreatorId;
     public bool CanChat => User.Identity?.IsAuthenticated == true && Group is not null && (IsOwner || Group.CurrentUserStatus == TravelConnectBD.DAL.Enums.GroupMemberStatus.Approved);
@@ -56,8 +62,18 @@ public class DetailsModel : PageModel
     public async Task<IActionResult> OnGetMessagesAsync(int id)
     {
         var chatRes = await _api.GetAsync<List<GroupMessageDto>>($"api/groups/{id}/messages");
-        if (!chatRes.Success || chatRes.Data is null) return new JsonResult(new List<GroupMessageDto>());
-        return new JsonResult(chatRes.Data);
+        if (!chatRes.Success || chatRes.Data is null) return new JsonResult(new List<ChatLine>());
+        ChatMessages = chatRes.Data;
+        return new JsonResult(ChatLines);
+    }
+
+    // Used by chat.js so sending a message doesn't reload the page.
+    public async Task<IActionResult> OnPostSendMessageAjaxAsync(int id, string content)
+    {
+        if (User.Identity?.IsAuthenticated != true) return new JsonResult(new { ok = false, error = "Sign in to send messages." });
+        if (string.IsNullOrWhiteSpace(content)) return new JsonResult(new { ok = false, error = "Write a message first." });
+        var res = await _api.PostAsync<GroupMessageDto>($"api/groups/{id}/messages", new SendGroupMessageDto { Content = content });
+        return new JsonResult(new { ok = res.Success, error = res.Success ? null : res.Message });
     }
 
     public async Task<IActionResult> OnPostSendMessageAsync(int id, string content)
