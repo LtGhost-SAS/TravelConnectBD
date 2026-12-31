@@ -66,10 +66,10 @@ public class PostsController : ControllerBase
         {
             foreach (var file in images)
             {
-                var saved = await _fileStorage.SaveImageAsync(file, "posts", cancellationToken);
+                var saved = await _fileStorage.SaveMediaAsync(file, "posts", cancellationToken);
                 if (!saved.Success)
                 {
-                    return BadRequest(ServiceResult<PostDto>.Fail(saved.Error ?? "Image upload failed."));
+                    return BadRequest(ServiceResult<PostDto>.Fail(saved.Error ?? "Media upload failed."));
                 }
                 if (saved.RelativePath is not null)
                 {
@@ -104,9 +104,12 @@ public class PostsController : ControllerBase
     }
 
     [HttpPost("{postId:int}/like")]
-    public async Task<IActionResult> ToggleLike(int postId, CancellationToken cancellationToken)
+    public async Task<IActionResult> ToggleLike(
+        int postId,
+        [FromQuery] ReactionType reaction = ReactionType.Like,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _socialService.ToggleLikeAsync(postId, CurrentUserId, cancellationToken);
+        var result = await _socialService.ToggleLikeAsync(postId, CurrentUserId, reaction, cancellationToken);
         return StatusCode(result.StatusCode, result);
     }
 
@@ -117,6 +120,35 @@ public class PostsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _socialService.AddCommentAsync(postId, CurrentUserId, request, cancellationToken);
+        return StatusCode(result.StatusCode, result);
+    }
+
+    [HttpPost("{postId:int}/comments/upload")]
+    public async Task<IActionResult> AddCommentWithPhoto(
+        int postId,
+        [FromForm] string? commentText,
+        [FromForm] int? parentCommentId,
+        [FromForm] IFormFile? image,
+        CancellationToken cancellationToken)
+    {
+        string? imagePath = null;
+        if (image is not null && image.Length > 0)
+        {
+            var saved = await _fileStorage.SaveImageAsync(image, "comments", cancellationToken);
+            if (!saved.Success)
+            {
+                return BadRequest(ServiceResult<CommentDto>.Fail(saved.Error ?? "Image upload failed."));
+            }
+            imagePath = saved.RelativePath;
+        }
+
+        var result = await _socialService.AddCommentAsync(postId, CurrentUserId, new CreateCommentDto
+        {
+            CommentText = commentText ?? string.Empty,
+            ParentCommentId = parentCommentId,
+            ImagePath = imagePath
+        }, cancellationToken);
+
         return StatusCode(result.StatusCode, result);
     }
 

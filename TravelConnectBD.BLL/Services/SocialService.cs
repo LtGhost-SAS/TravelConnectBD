@@ -183,6 +183,7 @@ public class SocialService : ISocialService
     public async Task<ServiceResult<LikeToggleResultDto>> ToggleLikeAsync(
         int postId,
         int userId,
+        ReactionType reaction = ReactionType.Like,
         CancellationToken cancellationToken = default)
     {
         var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
@@ -196,10 +197,21 @@ public class SocialService : ISocialService
             cancellationToken);
 
         bool isLiked;
+        ReactionType? activeReaction = null;
         if (existingLike is not null)
         {
-            _unitOfWork.Likes.Remove(existingLike);
-            isLiked = false;
+            if (existingLike.ReactionType == reaction)
+            {
+                _unitOfWork.Likes.Remove(existingLike);
+                isLiked = false;
+            }
+            else
+            {
+                existingLike.ReactionType = reaction;
+                _unitOfWork.Likes.Update(existingLike);
+                isLiked = true;
+                activeReaction = reaction;
+            }
         }
         else
         {
@@ -207,9 +219,11 @@ public class SocialService : ISocialService
             {
                 PostId = postId,
                 UserId = userId,
+                ReactionType = reaction,
                 CreatedAt = DateTime.UtcNow
             }, cancellationToken);
             isLiked = true;
+            activeReaction = reaction;
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -220,13 +234,14 @@ public class SocialService : ISocialService
         if (isLiked && post.UserId != userId)
         {
             var liker = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
-            await NotifyAsync(post.UserId, "New like on your post",
-                $"{liker?.FullName ?? "Someone"} liked your post.", NotificationType.Social, postId, cancellationToken);
+            await NotifyAsync(post.UserId, $"New {reaction} on your post",
+                $"{liker?.FullName ?? "Someone"} reacted ({reaction}) to your post.", NotificationType.Social, postId, cancellationToken);
         }
 
         return ServiceResult<LikeToggleResultDto>.Ok(new LikeToggleResultDto
         {
             IsLiked = isLiked,
+            ReactionType = activeReaction,
             TotalLikes = totalLikes
         });
     }
@@ -237,9 +252,9 @@ public class SocialService : ISocialService
         CreateCommentDto request,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(request.CommentText))
+        if (string.IsNullOrWhiteSpace(request.CommentText) && string.IsNullOrWhiteSpace(request.ImagePath))
         {
-            return ServiceResult<CommentDto>.Fail("Comment text is required.", 400);
+            return ServiceResult<CommentDto>.Fail("Comment text or photo is required.", 400);
         }
 
         var post = await _unitOfWork.Posts.GetByIdAsync(postId, cancellationToken);
@@ -263,7 +278,8 @@ public class SocialService : ISocialService
             PostId = postId,
             UserId = userId,
             ParentCommentId = request.ParentCommentId,
-            CommentText = request.CommentText.Trim(),
+            CommentText = request.CommentText?.Trim() ?? string.Empty,
+            ImagePath = request.ImagePath,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -293,6 +309,7 @@ public class SocialService : ISocialService
             AuthorName = user?.FullName ?? "Traveler",
             AuthorProfilePicture = user?.ProfilePicture,
             CommentText = comment.CommentText,
+            ImagePath = comment.ImagePath,
             CreatedAt = comment.CreatedAt
         }, "Comment added.", 201);
     }
@@ -317,9 +334,9 @@ public class SocialService : ISocialService
             return ServiceResult<CommentDto>.Fail("You can only edit your own comments.", 403);
         }
 
-        if (string.IsNullOrWhiteSpace(request.CommentText))
+        if (string.IsNullOrWhiteSpace(request.CommentText) && string.IsNullOrWhiteSpace(request.ImagePath))
         {
-            return ServiceResult<CommentDto>.Fail("Comment text is required.", 400);
+            return ServiceResult<CommentDto>.Fail("Comment text or photo is required.", 400);
         }
 
         comment.CommentText = request.CommentText.Trim();
@@ -399,6 +416,12 @@ public class SocialService : ISocialService
         LikesCount = post.Likes.Count,
         CommentsCount = post.Comments.Count,
         IsLikedByCurrentUser = currentUserId.HasValue && post.Likes.Any(l => l.UserId == currentUserId.Value),
+        CurrentUserReaction = currentUserId.HasValue
+            ? post.Likes.FirstOrDefault(l => l.UserId == currentUserId.Value)?.ReactionType
+            : null,
+        ReactionCounts = post.Likes
+            .GroupBy(l => l.ReactionType.ToString())
+            .ToDictionary(g => g.Key, g => g.Count()),
         CreatedAt = post.CreatedAt,
         UpdatedAt = post.UpdatedAt,
         Comments = post.Comments
@@ -413,6 +436,7 @@ public class SocialService : ISocialService
                 AuthorName = c.User?.FullName ?? "Deleted User",
                 AuthorProfilePicture = c.User?.ProfilePicture,
                 CommentText = c.CommentText,
+                ImagePath = c.ImagePath,
                 CreatedAt = c.CreatedAt,
                 UpdatedAt = c.UpdatedAt,
                 Replies = post.Comments
@@ -427,6 +451,7 @@ public class SocialService : ISocialService
                         AuthorName = r.User?.FullName ?? "Deleted User",
                         AuthorProfilePicture = r.User?.ProfilePicture,
                         CommentText = r.CommentText,
+                        ImagePath = r.ImagePath,
                         CreatedAt = r.CreatedAt,
                         UpdatedAt = r.UpdatedAt
                     }).ToList()

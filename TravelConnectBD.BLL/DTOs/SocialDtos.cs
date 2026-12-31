@@ -14,6 +14,8 @@ public class PostDto
     public int LikesCount { get; set; }
     public int CommentsCount { get; set; }
     public bool IsLikedByCurrentUser { get; set; }
+    public ReactionType? CurrentUserReaction { get; set; }
+    public Dictionary<string, int> ReactionCounts { get; set; } = new();
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<CommentDto> Comments { get; set; } = new();
@@ -28,6 +30,7 @@ public class CommentDto
     public string AuthorName { get; set; } = string.Empty;
     public string? AuthorProfilePicture { get; set; }
     public string CommentText { get; set; } = string.Empty;
+    public string? ImagePath { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<CommentDto> Replies { get; set; } = new();
@@ -48,11 +51,13 @@ public class CreateCommentDto
 {
     public string CommentText { get; set; } = string.Empty;
     public int? ParentCommentId { get; set; }
+    public string? ImagePath { get; set; }
 }
 
 public class LikeToggleResultDto
 {
     public bool IsLiked { get; set; }
+    public ReactionType? ReactionType { get; set; }
     public int TotalLikes { get; set; }
 }
 

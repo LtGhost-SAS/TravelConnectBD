@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TravelConnectBD.DAL.Enums;
 
 namespace TravelConnectBD.DAL.Entities;
 
@@ -46,6 +47,8 @@ public class Like
     public int UserId { get; set; }
     public User User { get; set; } = null!;
 
+    public ReactionType ReactionType { get; set; } = ReactionType.Like;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -66,6 +69,9 @@ public class Comment
 
     [Required, MaxLength(2000)]
     public string CommentText { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? ImagePath { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }

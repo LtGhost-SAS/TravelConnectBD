@@ -58,8 +58,8 @@
     </section>
 }
 
-<div class="row g-4">
-    <div class="col-lg-8">
+<div class="row g-4 justify-content-center">
+    <div class="col-lg-8 mx-auto">
         <h2 class="mb-3">Travel stories</h2>
         @if (signedIn)
         {
@@ -70,8 +70,8 @@
                     <textarea id="newCaption" name="caption" class="form-control mb-3" rows="3" placeholder="Sunset at Kuakata was unreal. Who's going next month?" required></textarea>
                     <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                         <label class="btn btn-outline-secondary rounded-pill mb-0">
-                            <i class="bi bi-image me-1" aria-hidden="true"></i>Add photos
-                            <input type="file" name="images" class="d-none" accept="image/*" multiple />
+                            <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Add photos / videos
+                            <input type="file" name="images" class="d-none" accept="image/*,video/*" multiple />
                         </label>
                         <button type="submit" class="btn btn-success rounded-pill px-4">Publish</button>
                     </div>
@@ -115,8 +115,30 @@
                             <div class="avatar d-flex align-items-center justify-content-center fw-semibold">@(string.IsNullOrEmpty(post.AuthorName) ? "?" : post.AuthorName[..1].ToUpper())</div>
                         }
                         <div>
-                            <a asp-page="/Account/Profile" asp-route-id="@post.UserId" class="fw-semibold text-decoration-none" style="color: var(--tc-ink);">@post.AuthorName</a>
-                            <span class="chip ms-1 @(post.AuthorRole == UserRole.TourGuide ? "chip-gold" : "")">@(post.AuthorRole == UserRole.TourGuide ? "Tour guide" : post.AuthorRole.ToString())</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <a asp-page="/Account/Profile" asp-route-id="@post.UserId" class="fw-semibold text-decoration-none" style="color: var(--tc-ink);">@post.AuthorName</a>
+                                <span class="chip @(post.AuthorRole == UserRole.TourGuide ? "chip-gold" : "")">@(post.AuthorRole == UserRole.TourGuide ? "Tour guide" : post.AuthorRole.ToString())</span>
+                                @if (!isMine && User.IsInRole("Tourist") && post.AuthorRole == UserRole.Tourist)
+                                {
+                                    var rel = Model.RelationshipByUser.TryGetValue(post.UserId, out var r) ? r : "None";
+                                    if (rel == "None")
+                                    {
+                                        <form method="post" asp-page-handler="AddPartner" asp-route-targetUserId="@post.UserId" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2" style="font-size:0.75rem;">
+                                                <i class="bi bi-person-plus me-1"></i>Add partner
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (rel == "Friends")
+                                    {
+                                        <span class="badge bg-success-subtle text-success rounded-pill" style="font-size:0.72rem;"><i class="bi bi-people-fill me-1"></i>Partner</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size:0.72rem;">@(rel == "PendingSent" ? "Request sent" : "Respond in Inbox")</span>
+                                    }
+                                }
+                            </div>
                             <div class="text-muted small">
                                 @post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy, h:mm tt")
                                 @if (post.UpdatedAt.HasValue)
@@ -165,21 +187,45 @@
                     @if (post.ImagePaths.Count > 0)
                     {
                         <div class="row g-2 media-grid mb-3">
-                            @foreach (var img in post.ImagePaths)
+                            @foreach (var media in post.ImagePaths)
                             {
+                                var isVideo = media.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
+                                    || media.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)
+                                    || media.EndsWith(".mov", StringComparison.OrdinalIgnoreCase);
                                 <div class="@(post.ImagePaths.Count == 1 ? "col-12" : "col-md-6")">
-                                    <img src="@MediaUrl.Combine(Model.ApiBaseUrl, img)" style="width: 100%; height: auto; max-height: 750px; object-fit: contain; border-radius: 12px;" alt="Photo shared by @post.AuthorName" loading="lazy" />
+                                    @if (isVideo)
+                                    {
+                                        <video controls preload="metadata" style="width: 100%; max-height: 600px; border-radius: 12px; background: #000;">
+                                            <source src="@MediaUrl.Combine(Model.ApiBaseUrl, media)" />
+                                        </video>
+                                    }
+                                    else
+                                    {
+                                        <img src="@MediaUrl.Combine(Model.ApiBaseUrl, media)" style="width: 100%; height: auto; max-height: 750px; object-fit: contain; border-radius: 12px;" alt="Photo shared by @post.AuthorName" loading="lazy" />
+                                    }
                                 </div>
                             }
                         </div>
                     }
-                    <div class="post-actions">
-                        <form method="post" asp-page-handler="ToggleLike" asp-route-postId="@post.PostId">
-                            <button type="submit" class="btn-quiet btn-like @(post.IsLikedByCurrentUser ? "is-liked" : "")" aria-pressed="@(post.IsLikedByCurrentUser ? "true" : "false")">
-                                <i class="bi bi-heart@(post.IsLikedByCurrentUser ? "-fill" : "")" aria-hidden="true"></i> @post.LikesCount @(post.LikesCount == 1 ? "like" : "likes")
-                            </button>
-                        </form>
-                        <span class="text-muted small ms-2"><i class="bi bi-chat me-1" aria-hidden="true"></i>@post.CommentsCount @(post.CommentsCount == 1 ? "comment" : "comments")</span>
+                    <div class="post-actions d-flex flex-wrap align-items-center gap-2">
+                        @{
+                            var reactions = new[] {
+                                (ReactionType.Love, "❤️", "Love"),
+                                (ReactionType.Wow, "😮", "Wow"),
+                                (ReactionType.Sad, "😢", "Sad")
+                            };
+                        }
+                        @foreach (var (rType, emoji, label) in reactions)
+                        {
+                            var active = post.CurrentUserReaction == rType;
+                            var count = post.ReactionCounts.TryGetValue(rType.ToString(), out var c) ? c : 0;
+                            <form method="post" asp-page-handler="ToggleLike" asp-route-postId="@post.PostId" asp-route-reaction="@rType" class="d-inline">
+                                <button type="submit" class="btn btn-sm rounded-pill px-2 py-1 @(active ? "btn-success" : "btn-outline-secondary")" title="@label">
+                                    @emoji @(count > 0 ? count.ToString() : label)
+                                </button>
+                            </form>
+                        }
+                        <span class="text-muted small ms-auto"><i class="bi bi-chat me-1" aria-hidden="true"></i>@post.CommentsCount @(post.CommentsCount == 1 ? "comment" : "comments")</span>
                     </div>
 
                     <div class="mt-3">
@@ -197,8 +243,15 @@
                                 }
                                 <div style="flex:1; min-width:0;">
                                     <div class="comment-bubble">
-                                        <strong>@comment.AuthorName</strong>
-                                        <div>@comment.CommentText</div>
+                                        <a asp-page="/Account/Profile" asp-route-id="@comment.UserId" class="fw-semibold text-decoration-none text-dark">@comment.AuthorName</a>
+                                        @if (!string.IsNullOrWhiteSpace(comment.CommentText))
+                                        {
+                                            <div>@comment.CommentText</div>
+                                        }
+                                        @if (!string.IsNullOrEmpty(comment.ImagePath))
+                                        {
+                                            <img src="@MediaUrl.Combine(Model.ApiBaseUrl, comment.ImagePath)" class="mt-2 rounded-3" style="max-width: 260px; max-height: 220px; object-fit: cover;" alt="Comment photo" loading="lazy" />
+                                        }
                                     </div>
                                     <div class="d-flex gap-1 align-items-center small text-muted mt-1 flex-wrap">
                                         <span class="me-1">@comment.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")@(comment.UpdatedAt.HasValue ? " (edited)" : "")</span>
@@ -236,8 +289,15 @@
                                                 var myReply = Model.CurrentUserId == reply.UserId;
                                                 <div class="mb-2">
                                                     <div class="comment-bubble py-2 px-3">
-                                                        <strong class="small">@reply.AuthorName</strong>
-                                                        <div class="small">@reply.CommentText</div>
+                                                        <a asp-page="/Account/Profile" asp-route-id="@reply.UserId" class="fw-semibold small text-decoration-none text-dark">@reply.AuthorName</a>
+                                                        @if (!string.IsNullOrWhiteSpace(reply.CommentText))
+                                                        {
+                                                            <div class="small">@reply.CommentText</div>
+                                                        }
+                                                        @if (!string.IsNullOrEmpty(reply.ImagePath))
+                                                        {
+                                                            <img src="@MediaUrl.Combine(Model.ApiBaseUrl, reply.ImagePath)" class="mt-1 rounded-3" style="max-width: 200px; max-height: 160px; object-fit: cover;" alt="Reply photo" loading="lazy" />
+                                                        }
                                                     </div>
                                                     <div class="d-flex gap-2 align-items-center text-muted" style="font-size:0.75rem;">
                                                         <span>@reply.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")</span>
@@ -255,9 +315,13 @@
                                 </div>
                             </div>
                         }
-                        <form method="post" asp-page-handler="AddComment" asp-route-postId="@post.PostId" class="d-flex gap-2 mt-2">
+                        <form method="post" asp-page-handler="AddComment" asp-route-postId="@post.PostId" enctype="multipart/form-data" class="d-flex gap-2 mt-2 align-items-center">
                             <label for="add-@post.PostId" class="visually-hidden">Write a comment</label>
-                            <input id="add-@post.PostId" type="text" name="commentText" class="form-control" placeholder="Write a comment..." required />
+                            <input id="add-@post.PostId" type="text" name="commentText" class="form-control" placeholder="Write a comment..." />
+                            <label class="btn btn-outline-secondary mb-0" title="Attach photo">
+                                <i class="bi bi-image"></i>
+                                <input type="file" name="image" class="d-none" accept="image/*" />
+                            </label>
                             <button type="submit" class="btn btn-outline-success">Send</button>
                         </form>
                     </div>
@@ -265,15 +329,17 @@
             </article>
         }
     </div>
-    <aside class="col-lg-4">
-        <div class="tc-card p-4 mb-4" style="margin-top: 3.1rem;">
+    <div class="col-lg-8 mx-auto">
+        <div class="tc-card p-4 mb-4">
             <h5 class="mb-1">Start planning</h5>
             <p class="text-muted mb-2">Three ways to get going.</p>
-            <a class="side-link" asp-page="/Destinations/Index"><i class="bi bi-map" aria-hidden="true"></i>Pick a destination</a>
-            <a class="side-link" asp-page="/Groups/Index"><i class="bi bi-people" aria-hidden="true"></i>Find a travel group</a>
-            <a class="side-link" asp-page="/Tours/Index"><i class="bi bi-signpost-2" aria-hidden="true"></i>Book a guided tour</a>
+            <div class="d-flex flex-wrap gap-3">
+                <a class="side-link" asp-page="/Destinations/Index"><i class="bi bi-map" aria-hidden="true"></i>Pick a destination</a>
+                <a class="side-link" asp-page="/Groups/Index"><i class="bi bi-people" aria-hidden="true"></i>Find a travel group</a>
+                <a class="side-link" asp-page="/Tours/Index"><i class="bi bi-signpost-2" aria-hidden="true"></i>Book a guided tour</a>
+            </div>
         </div>
-    </aside>
+    </div>
 </div>
 
 @section Scripts {

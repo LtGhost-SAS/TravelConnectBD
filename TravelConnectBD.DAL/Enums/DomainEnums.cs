@@ -78,3 +78,12 @@ public enum FriendshipStatus
     Accepted = 2,
     Rejected = 3
 }
+
+public enum ReactionType
+{
+    Like = 1,
+    Love = 2,
+    Haha = 3,
+    Wow = 4,
+    Sad = 5
+}

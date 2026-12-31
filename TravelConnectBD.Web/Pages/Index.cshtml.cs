@@ -15,6 +15,7 @@ public class IndexModel : PageModel
 
     public List<PostDto> Posts { get; set; } = new();
     public List<DestinationDto> Destinations { get; set; } = new();
+    public Dictionary<int, string> RelationshipByUser { get; set; } = new();
     public int? CurrentUserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     public string ApiBaseUrl => _api.ApiBaseUrl;
 
@@ -33,6 +34,15 @@ public class IndexModel : PageModel
         if (res.Success && res.Data is not null)
         {
             Posts = res.Data;
+        }
+
+        if (User.IsInRole(nameof(UserRole.Tourist)))
+        {
+            var dir = await _api.GetAsync<List<TouristDirectoryDto>>("api/friends/tourists");
+            if (dir.Success && dir.Data is not null)
+            {
+                RelationshipByUser = dir.Data.ToDictionary(t => t.UserId, t => t.RelationshipStatus);
+            }
         }
     }
 
@@ -74,17 +84,37 @@ public class IndexModel : PageModel
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostToggleLikeAsync(int postId)
+    public async Task<IActionResult> OnPostToggleLikeAsync(int postId, ReactionType reaction = ReactionType.Like)
     {
         if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
-        await _api.PostAsync<LikeToggleResultDto>($"api/posts/{postId}/like");
+        await _api.PostAsync<LikeToggleResultDto>($"api/posts/{postId}/like?reaction={reaction}");
         return RedirectToPage();
     }
 
-    public async Task<IActionResult> OnPostAddCommentAsync(int postId, string commentText, int? parentCommentId)
+    public async Task<IActionResult> OnPostAddPartnerAsync(int targetUserId)
     {
         if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
-        await _api.PostAsync<CommentDto>($"api/posts/{postId}/comments", new CreateCommentDto { CommentText = commentText, ParentCommentId = parentCommentId });
+        var res = await _api.PostAsync<bool>($"api/friends/requests/{targetUserId}", new { });
+        TempData["StatusMessage"] = res.Message;
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostAddCommentAsync(int postId, string? commentText, int? parentCommentId, IFormFile? image)
+    {
+        if (User.Identity?.IsAuthenticated != true) return RedirectToPage("/Account/Login");
+        if (image is not null && image.Length > 0)
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(commentText ?? string.Empty), "commentText");
+            if (parentCommentId.HasValue)
+                content.Add(new StringContent(parentCommentId.Value.ToString()), "parentCommentId");
+            content.Add(new StreamContent(image.OpenReadStream()), "image", image.FileName);
+            await _api.PostMultipartAsync<CommentDto>($"api/posts/{postId}/comments/upload", content);
+        }
+        else
+        {
+            await _api.PostAsync<CommentDto>($"api/posts/{postId}/comments", new CreateCommentDto { CommentText = commentText ?? string.Empty, ParentCommentId = parentCommentId });
+        }
         return RedirectToPage();
     }
 

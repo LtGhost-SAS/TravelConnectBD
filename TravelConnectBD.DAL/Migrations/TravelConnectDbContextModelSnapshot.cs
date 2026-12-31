@@ -136,6 +136,10 @@ namespace TravelConnectBD.DAL.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ImagePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int?>("ParentCommentId")
                         .HasColumnType("int");
 
@@ -523,6 +527,9 @@ namespace TravelConnectBD.DAL.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("PostId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReactionType")
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")

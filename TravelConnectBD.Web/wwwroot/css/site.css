@@ -577,3 +577,145 @@ a:hover > .tc-card { border-color: var(--tc-green); transform: translateY(-2px);
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* =====================================================================
+   Modern visual polish layer
+   ===================================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(19, 111, 126, 0.06), transparent 42%),
+    radial-gradient(circle at 88% 8%, rgba(242, 169, 0, 0.07), transparent 36%),
+    var(--tc-paper);
+}
+
+.tc-nav {
+  background: linear-gradient(135deg, #063423 0%, var(--tc-green-deep) 55%, #0c5239 100%);
+  box-shadow: 0 6px 22px rgba(8, 63, 43, 0.18);
+  transition: box-shadow 0.25s ease;
+}
+
+.tc-nav .nav-link {
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.tc-nav .nav-link:hover {
+  transform: translateY(-1px);
+}
+
+.tc-card {
+  border: 1px solid rgba(219, 228, 223, 0.85);
+  box-shadow: 0 2px 6px rgba(16, 35, 28, 0.04), 0 10px 26px rgba(16, 35, 28, 0.04);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.tc-card:hover {
+  border-color: rgba(13, 92, 63, 0.22);
+  box-shadow: 0 4px 10px rgba(16, 35, 28, 0.06), 0 16px 34px rgba(16, 35, 28, 0.08);
+}
+
+.post-card {
+  overflow: hidden;
+}
+
+.media-grid img,
+.media-grid video {
+  transition: transform 0.3s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 16px rgba(16, 35, 28, 0.08);
+}
+
+.media-grid img:hover {
+  transform: scale(1.01);
+}
+
+.btn {
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, var(--tc-green) 0%, #0f704d 100%);
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgba(13, 92, 63, 0.22);
+}
+
+.btn-success:hover {
+  background: linear-gradient(135deg, var(--tc-green-deep) 0%, var(--tc-green) 100%);
+  box-shadow: 0 5px 16px rgba(13, 92, 63, 0.3);
+  transform: translateY(-1px);
+}
+
+.post-actions .btn {
+  font-weight: 500;
+  border-color: var(--tc-line);
+}
+
+.post-actions .btn:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 4px 12px rgba(16, 35, 28, 0.1);
+}
+
+.comment-bubble {
+  border: 1px solid rgba(219, 228, 223, 0.8);
+  transition: background-color 0.2s ease;
+}
+
+.comment-bubble:hover {
+  background: #edf3ef;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--tc-line);
+  border-radius: 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--tc-green);
+  box-shadow: 0 0 0 3px rgba(13, 92, 63, 0.14);
+}
+
+.rail-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rail-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 30px rgba(16, 35, 28, 0.16);
+}
+
+.side-link {
+  border-radius: 10px;
+  transition: background-color 0.18s ease, padding-left 0.18s ease, color 0.18s ease;
+}
+
+.side-link:hover {
+  background: var(--tc-green-soft);
+  padding-left: 0.65rem;
+  color: var(--tc-green-deep);
+}
+
+/* Subtle custom scrollbars for chat panels */
+#chatMessages::-webkit-scrollbar,
+#groupChatBox::-webkit-scrollbar {
+  width: 6px;
+}
+
+#chatMessages::-webkit-scrollbar-thumb,
+#groupChatBox::-webkit-scrollbar-thumb {
+  background: rgba(13, 92, 63, 0.25);
+  border-radius: 999px;
+}
+
+#chatMessages::-webkit-scrollbar-track,
+#groupChatBox::-webkit-scrollbar-track {
+  background: transparent;
+}
