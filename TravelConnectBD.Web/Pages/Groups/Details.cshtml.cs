@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.SignalR;
 using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.Web.Hubs;
 using TravelConnectBD.Web.Models;
 using TravelConnectBD.Web.Services;
 
@@ -10,8 +12,13 @@ namespace TravelConnectBD.Web.Pages.Groups;
 public class DetailsModel : PageModel
 {
     private readonly ApiClient _api;
+    private readonly IHubContext<ChatHub> _hub;
 
-    public DetailsModel(ApiClient api) => _api = api;
+    public DetailsModel(ApiClient api, IHubContext<ChatHub> hub)
+    {
+        _api = api;
+        _hub = hub;
+    }
 
     public GroupDto? Group { get; set; }
     public List<DestinationDto> Destinations { get; set; } = new();
@@ -73,6 +80,18 @@ public class DetailsModel : PageModel
         if (User.Identity?.IsAuthenticated != true) return new JsonResult(new { ok = false, error = "Sign in to send messages." });
         if (string.IsNullOrWhiteSpace(content)) return new JsonResult(new { ok = false, error = "Write a message first." });
         var res = await _api.PostAsync<GroupMessageDto>($"api/groups/{id}/messages", new SendGroupMessageDto { Content = content });
+        if (res.Success && res.Data is not null)
+        {
+            await _hub.Clients.Group($"group:{id}").SendAsync("ReceiveGroupMessage", new
+            {
+                id = res.Data.GroupMessageId,
+                groupId = id,
+                senderId = res.Data.SenderId,
+                sender = res.Data.SenderName,
+                content = res.Data.Content,
+                time = res.Data.SentAt.ToLocalTime().ToString("HH:mm")
+            });
+        }
         return new JsonResult(new { ok = res.Success, error = res.Success ? null : res.Message });
     }
 

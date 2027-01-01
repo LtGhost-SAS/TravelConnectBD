@@ -1,7 +1,5 @@
 // Shared chat behaviour for the inbox and group chat.
-// - polls for new messages and only redraws when something changed
-// - keeps the view pinned to the newest message unless the reader scrolled up
-// - sends without reloading the page
+// Uses SignalR for instant real-time push with a light fallback poll.
 (function () {
     function escapeHtml(text) {
         const div = document.createElement('div');
@@ -19,6 +17,28 @@
         const nearEnd = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         scrollToEnd();
 
+        function appendOrRender(msg) {
+            const emptyHint = box.querySelector('.chat-hint');
+            if (emptyHint) emptyHint.remove();
+
+            const stick = nearEnd() || msg.senderId === opts.currentUserId;
+            const mine = msg.senderId === opts.currentUserId;
+            const lastMsgEl = box.lastElementChild;
+            const lastSenderId = lastMsgEl ? parseInt(lastMsgEl.dataset.senderId || '0', 10) : 0;
+            const showName = opts.showNames && !mine && msg.senderId !== lastSenderId;
+
+            const div = document.createElement('div');
+            div.className = `msg ${mine ? 'mine' : 'theirs'}`;
+            div.dataset.senderId = String(msg.senderId);
+            div.innerHTML = `<div class="bubble">
+                ${showName ? `<div class="msg-name">${escapeHtml(msg.sender)}</div>` : ''}
+                <div class="msg-text">${escapeHtml(msg.content)}</div>
+                <div class="msg-time">${escapeHtml(msg.time)}</div>
+            </div>`;
+            box.appendChild(div);
+            if (stick) scrollToEnd();
+        }
+
         function render(msgs) {
             if (!msgs.length) return;
             const key = msgs.length + ':' + msgs[msgs.length - 1].id;
@@ -29,7 +49,7 @@
             box.innerHTML = msgs.map(m => {
                 const showName = opts.showNames && !m.mine && m.senderId !== prevSender;
                 prevSender = m.senderId;
-                return `<div class="msg ${m.mine ? 'mine' : 'theirs'}">
+                return `<div class="msg ${m.mine ? 'mine' : 'theirs'}" data-sender-id="${m.senderId}">
                     <div class="bubble">
                         ${showName ? `<div class="msg-name">${escapeHtml(m.sender)}</div>` : ''}
                         <div class="msg-text">${escapeHtml(m.content)}</div>
@@ -45,7 +65,28 @@
             try {
                 const res = await fetch(opts.pollUrl, { headers: { 'Accept': 'application/json' } });
                 if (res.ok) render(await res.json());
-            } catch { /* offline for a moment; try again next tick */ }
+            } catch { /* offline for a moment */ }
+        }
+
+        // Wire up SignalR real-time listeners
+        const hub = window.tcSignalR;
+        if (hub) {
+            if (opts.mode === 'direct') {
+                hub.on('ReceiveDirectMessage', (m) => {
+                    const matches = (m.senderId === opts.friendId && m.receiverId === opts.currentUserId) ||
+                                    (m.senderId === opts.currentUserId && m.receiverId === opts.friendId);
+                    if (matches) appendOrRender(m);
+                });
+            } else if (opts.mode === 'group' && opts.groupId) {
+                const joinGroup = () => hub.invoke('JoinGroupChat', opts.groupId).catch(() => {});
+                if (hub.state === 'Connected') joinGroup();
+                hub.onreconnected(joinGroup);
+                if (window.tcSignalRReady) window.tcSignalRReady.then(joinGroup);
+
+                hub.on('ReceiveGroupMessage', (m) => {
+                    if (m.groupId === opts.groupId) appendOrRender(m);
+                });
+            }
         }
 
         if (form) {
@@ -66,7 +107,7 @@
                     if (data.ok) {
                         input.value = '';
                         if (status) status.textContent = '';
-                        await poll();
+                        if (!hub || hub.state !== 'Connected') await poll();
                         scrollToEnd();
                     } else if (status) {
                         status.textContent = data.error || 'Message not sent.';
@@ -79,7 +120,7 @@
             input.addEventListener('input', () => { if (status) status.textContent = ''; });
         }
 
-        setInterval(poll, opts.intervalMs || 3000);
+        setInterval(poll, opts.intervalMs || 15000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     };
 })();

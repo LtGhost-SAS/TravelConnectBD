@@ -318,6 +318,16 @@ public class FriendAndChatService : IFriendAndChatService
         await _unitOfWork.ChatMessages.AddAsync(msg, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+        var preview = msg.Content.Length > 100 ? msg.Content[..100] + "…" : msg.Content;
+        await _notificationService.CreateNotificationAsync(new CreateNotificationDto
+        {
+            UserId = request.ReceiverId,
+            Title = $"New message from {sender.FullName}",
+            Message = preview,
+            Type = NotificationType.Social,
+            ReferenceId = currentUserId
+        }, cancellationToken);
+
         if (!alreadyUnread)
         {
             await _notificationService.CreateNotificationAsync(new CreateNotificationDto

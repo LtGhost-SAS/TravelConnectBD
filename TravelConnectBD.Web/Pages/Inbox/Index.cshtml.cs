@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.SignalR;
 using TravelConnectBD.BLL.DTOs;
+using TravelConnectBD.Web.Hubs;
 using TravelConnectBD.Web.Models;
 using TravelConnectBD.Web.Services;
 
@@ -12,8 +14,13 @@ namespace TravelConnectBD.Web.Pages.Inbox;
 public class IndexModel : PageModel
 {
     private readonly ApiClient _api;
+    private readonly IHubContext<ChatHub> _hub;
 
-    public IndexModel(ApiClient api) => _api = api;
+    public IndexModel(ApiClient api, IHubContext<ChatHub> hub)
+    {
+        _api = api;
+        _hub = hub;
+    }
 
     public string ApiBaseUrl => _api.ApiBaseUrl;
 
@@ -72,6 +79,10 @@ public class IndexModel : PageModel
     {
         if (string.IsNullOrWhiteSpace(content)) return new JsonResult(new { ok = false, error = "Write a message first." });
         var res = await _api.PostAsync<ChatMessageDto>("api/inbox/messages", new SendMessageDto { ReceiverId = friendId, Content = content });
+        if (res.Success && res.Data is not null)
+        {
+            await BroadcastDirectMessageAsync(friendId, res.Data);
+        }
         return new JsonResult(new { ok = res.Success, error = res.Success ? null : res.Message });
     }
 
@@ -96,7 +107,39 @@ public class IndexModel : PageModel
             ReceiverId = friendId,
             Content = content
         });
-        if (!res.Success) TempData["StatusMessage"] = res.Message;
+        if (res.Success && res.Data is not null)
+        {
+            await BroadcastDirectMessageAsync(friendId, res.Data);
+        }
+        else if (!res.Success)
+        {
+            TempData["StatusMessage"] = res.Message;
+        }
         return RedirectToPage(new { friendId });
+    }
+
+    private async Task BroadcastDirectMessageAsync(int friendId, ChatMessageDto msg)
+    {
+        var payload = new
+        {
+            id = msg.MessageId,
+            senderId = msg.SenderId,
+            receiverId = msg.ReceiverId,
+            sender = msg.SenderName,
+            content = msg.Content,
+            time = msg.SentAt.ToLocalTime().ToString("HH:mm")
+        };
+
+        await _hub.Clients.Group($"user:{friendId}").SendAsync("ReceiveDirectMessage", payload);
+        await _hub.Clients.Group($"user:{CurrentUserId}").SendAsync("ReceiveDirectMessage", payload);
+
+        var preview = msg.Content.Length > 80 ? msg.Content[..80] + "…" : msg.Content;
+        await _hub.Clients.Group($"user:{friendId}").SendAsync("ReceiveNotification", new
+        {
+            title = $"New message from {msg.SenderName}",
+            message = preview,
+            url = $"/Inbox?friendId={CurrentUserId}",
+            senderId = CurrentUserId
+        });
     }
 }

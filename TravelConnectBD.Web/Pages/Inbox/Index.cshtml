@@ -140,11 +140,13 @@
         {
             <header class="chat-head">
                 <a class="btn-quiet d-lg-none" asp-page="/Inbox/Index" aria-label="Back to all messages"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-                <partial name="_Avatar" model='(active?.ProfilePicture, active?.FullName ?? Model.ActiveFriendName ?? "Friend", Model.ApiBaseUrl, "")' />
-                <div class="min-w-0">
-                    <div class="fw-semibold text-truncate">@(active?.FullName ?? Model.ActiveFriendName ?? "Conversation")</div>
-                    <div class="text-muted small">Friend</div>
-                </div>
+                <a asp-page="/Account/Profile" asp-route-id="@Model.ActiveFriendId" class="d-flex align-items-center gap-2 text-decoration-none text-reset min-w-0" title="View profile">
+                    <partial name="_Avatar" model='(active?.ProfilePicture, active?.FullName ?? Model.ActiveFriendName ?? "Friend", Model.ApiBaseUrl, "")' />
+                    <div class="min-w-0">
+                        <div class="fw-semibold text-truncate">@(active?.FullName ?? Model.ActiveFriendName ?? "Conversation")</div>
+                        <div class="text-muted small">View profile</div>
+                    </div>
+                </a>
             </header>
             var lines = Model.Lines;
             <div id="chatMessages" class="chat-scroll" aria-live="polite" data-last-key="@(lines.Count > 0 ? $"{lines.Count}:{lines[^1].Id}" : "")">
@@ -183,7 +185,10 @@
                 formId: 'chatForm',
                 pollUrl: '@Html.Raw(Url.Page("/Inbox/Index", "Messages", new { friendId = Model.ActiveFriendId }))',
                 sendUrl: '@Html.Raw(Url.Page("/Inbox/Index", "SendMessageAjax"))',
-                showNames: false
+                showNames: false,
+                mode: 'direct',
+                currentUserId: @Model.CurrentUserId,
+                friendId: @Model.ActiveFriendId
             });
         </script>
     }

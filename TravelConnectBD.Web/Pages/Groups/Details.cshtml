@@ -171,7 +171,10 @@
                 formId: 'groupChatForm',
                 pollUrl: '@Html.Raw(Url.Page("/Groups/Details", "Messages", new { id = Model.Group!.GroupId }))',
                 sendUrl: '@Html.Raw(Url.Page("/Groups/Details", "SendMessageAjax", new { id = Model.Group!.GroupId }))',
-                showNames: true
+                showNames: true,
+                mode: 'group',
+                currentUserId: @(Model.CurrentUserId ?? 0),
+                groupId: @Model.Group!.GroupId
             });
         </script>
     }

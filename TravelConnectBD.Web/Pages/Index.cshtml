@@ -220,12 +220,14 @@
                             var active = post.CurrentUserReaction == rType;
                             var count = post.ReactionCounts.TryGetValue(rType.ToString(), out var c) ? c : 0;
                             <form method="post" asp-page-handler="ToggleLike" asp-route-postId="@post.PostId" asp-route-reaction="@rType" class="d-inline">
-                                <button type="submit" class="btn btn-sm rounded-pill px-2 py-1 @(active ? "btn-success" : "btn-outline-secondary")" title="@label">
-                                    @emoji @(count > 0 ? count.ToString() : label)
+                                <button type="submit" class="btn btn-sm rounded-pill px-3 py-1 @(active ? "btn-success" : "btn-outline-secondary")" title="@label">
+                                    @emoji @label.ToLowerInvariant() <span class="ms-1 fw-semibold">@count.ToString("D2")</span>
                                 </button>
                             </form>
                         }
-                        <span class="text-muted small ms-auto"><i class="bi bi-chat me-1" aria-hidden="true"></i>@post.CommentsCount @(post.CommentsCount == 1 ? "comment" : "comments")</span>
+                        <span class="text-muted small ms-auto">
+                            <i class="bi bi-chat me-1" aria-hidden="true"></i>@post.CommentsCount @(post.CommentsCount == 1 ? "comment" : "comments")
+                        </span>
                     </div>
 
                     <div class="mt-3">

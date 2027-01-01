@@ -41,7 +41,7 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item"><a class="nav-link @(NavActive("/Account/MyTrips") ? "active" : "")" asp-page="/Account/MyTrips">My Trips</a></li>
-                            <li class="nav-item"><a class="nav-link @(NavActive("/Inbox") ? "active" : "")" asp-page="/Inbox/Index">Inbox</a></li>
+                            <li class="nav-item"><a class="nav-link @(NavActive("/Inbox") ? "active" : "")" asp-page="/Inbox/Index">Inbox @await Component.InvokeAsync("InboxBadge")</a></li>
                         }
                         @if (User.IsInRole("TourGuide"))
                         {
@@ -122,9 +122,75 @@
         </div>
     </footer>
 
+    <div id="tcToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+        <script>
+            (function () {
+                if (typeof signalR === 'undefined') return;
+                const conn = new signalR.HubConnectionBuilder()
+                    .withUrl('/hubs/chat')
+                    .withAutomaticReconnect()
+                    .build();
+
+                window.tcSignalR = conn;
+                window.tcSignalRReady = conn.start().catch(() => {});
+
+                function escapeText(t) {
+                    const d = document.createElement('div');
+                    d.textContent = t || '';
+                    return d.innerHTML;
+                }
+
+                conn.on('ReceiveNotification', (n) => {
+                    const badge = document.getElementById('bellCount');
+                    if (badge) {
+                        const current = parseInt(badge.textContent || '0', 10) || 0;
+                        const next = current + 1;
+                        badge.textContent = next > 99 ? '99+' : String(next);
+                        badge.classList.remove('d-none');
+                    }
+
+                    if (n.url && n.url.startsWith('/Inbox')) {
+                        const inboxBadge = document.getElementById('inboxUnreadCount');
+                        if (inboxBadge) {
+                            const curMsg = parseInt(inboxBadge.textContent || '0', 10) || 0;
+                            const nextMsg = curMsg + 1;
+                            inboxBadge.textContent = nextMsg > 99 ? '99+' : String(nextMsg);
+                            inboxBadge.classList.remove('d-none');
+                        }
+                    }
+
+                    const container = document.getElementById('tcToastContainer');
+                    if (!container || typeof bootstrap === 'undefined') return;
+
+                    const toastEl = document.createElement('div');
+                    toastEl.className = 'toast border-0 shadow-lg';
+                    toastEl.setAttribute('role', 'alert');
+                    toastEl.innerHTML = `
+                        <div class="toast-header bg-success text-white">
+                            <i class="bi bi-bell-fill me-2"></i>
+                            <strong class="me-auto">${escapeText(n.title || 'New notification')}</strong>
+                            <small>Just now</small>
+                            <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast" aria-label="Close"></button>
+                        </div>
+                        <div class="toast-body d-flex justify-content-between align-items-center gap-2 bg-white">
+                            <span class="small text-truncate">${escapeText(n.message || '')}</span>
+                            ${n.url ? `<a href="${escapeText(n.url)}" class="btn btn-sm btn-outline-success rounded-pill flex-shrink-0">Open</a>` : ''}
+                        </div>`;
+                    container.appendChild(toastEl);
+                    const toast = new bootstrap.Toast(toastEl, { delay: 6000 });
+                    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+                    toast.show();
+                });
+            })();
+        </script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
